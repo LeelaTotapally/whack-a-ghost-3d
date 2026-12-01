@@ -42,8 +42,23 @@ export function setMuted(value) {
   if (master) master.gain.value = value ? 0 : 0.7;
 }
 
-/** Plays one enveloped oscillator note. */
-function tone({ type = 'sine', from, to = from, start = 0, dur = 0.15, gain = 0.3, filter }) {
+/**
+ * Plays one enveloped oscillator note.
+ * Optional: attack (s), vibrato {rate Hz, depth Hz}, filter (cutoff) with filterType and q.
+ */
+function tone({
+  type = 'sine',
+  from,
+  to = from,
+  start = 0,
+  dur = 0.15,
+  gain = 0.3,
+  attack = 0.01,
+  vibrato,
+  filter,
+  filterType = 'lowpass',
+  q = 1,
+}) {
   if (!ctx || muted) return;
   const t0 = ctx.currentTime + start;
   const osc = ctx.createOscillator();
@@ -52,14 +67,26 @@ function tone({ type = 'sine', from, to = from, start = 0, dur = 0.15, gain = 0.
   osc.frequency.setValueAtTime(from, t0);
   if (to !== from) osc.frequency.exponentialRampToValueAtTime(to, t0 + dur);
   amp.gain.setValueAtTime(0.0001, t0);
-  amp.gain.exponentialRampToValueAtTime(gain, t0 + 0.01);
+  amp.gain.exponentialRampToValueAtTime(gain, t0 + attack);
   amp.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+  if (vibrato) {
+    const lfo = ctx.createOscillator();
+    const depth = ctx.createGain();
+    lfo.frequency.value = vibrato.rate;
+    depth.gain.value = vibrato.depth;
+    lfo.connect(depth);
+    depth.connect(osc.frequency);
+    lfo.start(t0);
+    lfo.stop(t0 + dur + 0.05);
+  }
 
   let node = osc;
   if (filter) {
     const f = ctx.createBiquadFilter();
-    f.type = 'lowpass';
+    f.type = filterType;
     f.frequency.value = filter;
+    f.Q.value = q;
     osc.connect(f);
     node = f;
   }
@@ -69,17 +96,75 @@ function tone({ type = 'sine', from, to = from, start = 0, dur = 0.15, gain = 0.
   osc.stop(t0 + dur + 0.05);
 }
 
-/** Short bubbly pop for a normal ghost. */
-export function playPop() {
-  tone({ type: 'sine', from: 640, to: 180, dur: 0.13, gain: 0.35 });
-  tone({ type: 'triangle', from: 1100, to: 400, dur: 0.06, gain: 0.12 });
+/** A burst of filtered noise (breath, hiss, rasp). */
+function noiseBurst({ start = 0, dur = 0.4, gain = 0.1, freq = 2000, q = 1, filterType = 'bandpass', attack = 0.02 }) {
+  if (!ctx || muted) return;
+  const t0 = ctx.currentTime + start;
+  const src = ctx.createBufferSource();
+  src.buffer = getNoise();
+  const f = ctx.createBiquadFilter();
+  f.type = filterType;
+  f.frequency.value = freq;
+  f.Q.value = q;
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, t0);
+  amp.gain.exponentialRampToValueAtTime(gain, t0 + attack);
+  amp.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(f);
+  f.connect(amp);
+  amp.connect(master);
+  src.start(t0, Math.random() * 2);
+  src.stop(t0 + dur + 0.05);
 }
 
-/** Bright rising chime for the golden ghost. */
-export function playChime() {
-  [880, 1174.7, 1568].forEach((f, i) => {
-    tone({ type: 'sine', from: f, start: i * 0.07, dur: 0.5, gain: 0.22 });
-    tone({ type: 'sine', from: f * 2, start: i * 0.07, dur: 0.3, gain: 0.06 });
+/** Soft, wispy ghostly wail for a normal (white) ghost. */
+export function playScream() {
+  tone({ type: 'sine', from: 560, to: 300, dur: 0.75, gain: 0.17, attack: 0.07, vibrato: { rate: 6, depth: 16 } });
+  tone({ type: 'triangle', from: 840, to: 460, dur: 0.7, gain: 0.05, attack: 0.08, vibrato: { rate: 7, depth: 20 } });
+  noiseBurst({ dur: 0.6, gain: 0.05, freq: 1800, q: 0.9, attack: 0.08 });
+}
+
+/** Louder, higher, piercing shriek for the golden ghost. */
+export function playShriek() {
+  tone({ type: 'sawtooth', from: 1400, to: 2500, dur: 0.6, gain: 0.2, attack: 0.02, vibrato: { rate: 14, depth: 90 }, filter: 5200 });
+  tone({ type: 'sine', from: 2800, to: 4300, dur: 0.55, gain: 0.08, attack: 0.02, vibrato: { rate: 16, depth: 120 } });
+  tone({ type: 'square', from: 700, to: 1250, dur: 0.5, gain: 0.05, attack: 0.02, filter: 3000 });
+  noiseBurst({ dur: 0.5, gain: 0.07, freq: 4500, q: 1.2, attack: 0.02 });
+}
+
+/** Harsh, growling scream for the screamer ghost (lower and rougher than the shriek). */
+export function playScreamerScream() {
+  tone({ type: 'sawtooth', from: 380, to: 1250, dur: 0.55, gain: 0.3, attack: 0.015, vibrato: { rate: 26, depth: 80 }, filter: 3200 });
+  tone({ type: 'square', from: 190, to: 620, dur: 0.55, gain: 0.14, attack: 0.015, vibrato: { rate: 22, depth: 40 }, filter: 1800 });
+  noiseBurst({ dur: 0.5, gain: 0.16, freq: 1300, q: 0.6, attack: 0.015 });
+}
+
+/** Witchy cackle: a run of nasal "heh" notes with a wobble. */
+export function playCackle() {
+  const n = 7;
+  for (let i = 0; i < n; i++) {
+    const base = 640 - i * 22 + (i % 2 ? 70 : 0);
+    const last = i === n - 1;
+    tone({
+      type: 'sawtooth',
+      from: base * 1.15,
+      to: base * 0.75,
+      start: i * 0.115,
+      dur: last ? 0.3 : 0.1,
+      gain: 0.15,
+      attack: 0.012,
+      vibrato: { rate: 30, depth: 25 },
+      filter: 1100,
+      filterType: 'bandpass',
+      q: 2.5,
+    });
+  }
+}
+
+/** Quick sparkly zap when the witch is whacked. */
+export function playWitchZap() {
+  [660, 880, 1320, 1760].forEach((f, i) => {
+    tone({ type: 'sine', from: f, to: f * 1.05, start: i * 0.06, dur: 0.28, gain: 0.14 });
   });
 }
 

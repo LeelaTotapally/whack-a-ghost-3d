@@ -84,15 +84,15 @@ Progress `p = 1 - timeLeft / 60`, and each value is interpolated linearly from `
 
 | Parameter | Start | End |
 | --- | --- | --- |
-| Spawn interval | 1.00 s | 0.38 s |
-| Rise time | 0.40 s | 0.17 s |
-| Visible time | 1.35 s | 0.55 s |
-| Sink time | 0.40 s | 0.20 s |
+| Spawn interval | 0.90 s | 0.32 s |
+| Time a ghost is up (rise + stay + sink) | 0.80 s | 0.50 s |
 | Max ghosts at once | 1 for the first 5 s, then 2 |  |
+
+The time a ghost is up is split 25% rising, 50% fully visible and 25% sinking. Each spawn gap is also jittered by +/-30%.
 
 ### Golden ghost
 
-Chance of 0.08 per spawn. Golden ghosts use 0.8x rise time and 0.75x visible time, are worth 5 points, and burst gold particles (24 instead of 14).
+Chance of 0.08 per spawn. Golden ghosts use 0.8x rise time and 0.75x visible time, are worth 5 points, and burst gold particles (24 instead of 14). They arrive with a gold lightning flash and thunder.
 
 ### Input and scoring
 
@@ -140,9 +140,21 @@ Each of the 9 slots holds a ghost group and a bat group; only one is visible, ch
 
 Whacking a bat adds -2 to the score, clamped at 0, plays the buzz and bursts orange particles. Bats shrink away instead of fading.
 
+**Bats after a missed ghost:** when a normal or golden ghost finishes sinking unwhacked, `_revengeBat` runs. After the warm-up and while the round is running and not paused, it has a 30% chance to spawn a bat in the same slot straight away, as long as fewer than 2 bats are visible. Whacked ghosts, screamers and the end of the round never trigger it.
+
 ## Sound
 
-`src/audio.js` synthesizes every effect with oscillators and gain envelopes: pop (falling sine), chime (three rising sine notes), buzz (low filtered sawtooth and square) and game-over jingle (four descending triangle notes). The `AudioContext` is created in `unlockAudio()`, called from the Play, Play again and mute buttons, and from the whack click itself. A master gain node implements mute, and the choice is stored under `whack-a-ghost-3d:muted`. If WebAudio is unavailable, the functions do nothing.
+`src/audio.js` synthesizes every effect with oscillators, noise and gain envelopes:
+
+- **White ghost wail:** a slow-attack sine glide from 560 to 300 Hz with vibrato, a quiet triangle overtone and a breath of noise. It is soft and wispy.
+- **Golden shriek:** a sawtooth sweep from 1400 to 2500 Hz with fast vibrato, a sine at 2800 to 4300 Hz and bright noise. It is louder and much higher.
+- **Screamer scream:** a sawtooth sweep from 380 to 1250 Hz and a square an octave below with fast wobble, plus loud mid-range noise. It is harsh and growling.
+- **Witch cackle:** seven short band-passed sawtooth notes with a wobble and a falling pitch.
+- **Witch zap:** four quick rising sine notes.
+- **Bat buzz:** low filtered sawtooth and square.
+- **Game-over jingle:** four descending triangle notes.
+
+ The `AudioContext` is created in `unlockAudio()`, called from the Play, Play again and mute buttons, and from the whack click itself. A master gain node implements mute, and the choice is stored under `whack-a-ghost-3d:muted`. If WebAudio is unavailable, the functions do nothing.
 
 ## Pause
 
@@ -162,3 +174,11 @@ All of this is visual or audio polish. It does not touch spawning, scoring or ti
 - **Epitaphs:** `makeEpitaphTexture` draws engraved-looking text on a canvas texture. Slabs get a text plane, and cross graves get a small plaque with the text plane on it.
 - **Ambience** (`audio.js`): two looping noise sources through slowly sweeping band-pass filters (wind and a thin howl, with gust modulation), a timer for quiet thunder every 14 to 30 s, and a look-ahead scheduler playing an A-minor music-box melody with slightly detuned notes. Everything goes through one fade-in bus into the master gain, so mute covers it. It starts on the first Play press and stops on unmount.
 - **UI font:** `@fontsource/creepster` is imported in `main.jsx`, so the font is bundled. The timer turns blood-red (`#e11d2e`) and pulses with a scale and glow animation when fewer than 10 seconds remain.
+
+## Screamer ghost
+
+`kind: 'screamer'` uses the same ghost model with its own material (grey with a red glow), red eyes and a stronger red halo. It has a `lunging` state that lasts 0.5 s: the first 22% rises out of the grave, then it moves in a straight line toward 60% of the way to the camera while scaling up to about 3.4x with an ease-in. It then disappears. The hit cylinder scales with it, so it stays whackable during the lunge, and the pop effect starts from its current scale. A spawn has a 5% chance after the warm-up, at most one at a time, and it counts toward the ghost cap. `onSpawn({kind: 'screamer'})` makes the UI play the scream. Whacking it gives 5 points.
+
+## Witch
+
+`_buildWitch` builds a small broomstick witch (robe, head, hat, broom, green glow) and a large invisible hit sphere. A flight crosses the top of the scene from one side to the other along a gentle sine bob at `y` about 3.1 to 3.8 and `z = -1`, in 2.3 s, with a trail of green and purple sparks. The first flight is 12 to 22 s into the round, later flights every 16 to 28 s, never in the last 4 s. The timer only counts down while the round runs and is not paused, so a pause freezes her mid-air. `onSpawn({kind: 'witch'})` plays the cackle. A raycast hit on her sphere gives 10 points, bursts sparks and removes her. She never replaces a ghost spawn.

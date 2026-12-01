@@ -94,6 +94,18 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
   - [x] 13.7 Gravestone epitaphs
     - _Requirements: 19.1, 19.2_
 
+- [x] 14. Screams, pace and new characters
+  - [x] 14.1 Replace pop and chime with a soft white-ghost wail and a high golden shriek
+    - _Requirements: 11.1, 11.2_
+  - [x] 14.2 Faster pace: ghost up-time 0.8 s down to 0.5 s, spawn gap 0.9 s down to 0.32 s
+    - _Requirements: 2.3_
+  - [x] 14.3 Follow-up bat (30%) after an unwhacked ghost sinks
+    - _Requirements: 10 (continued)_
+  - [x] 14.4 Screamer ghost: lunge at the camera, red eyes, scream, +5, 0.5 s
+    - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 11.3b_
+  - [x] 14.5 Witch on a broomstick: cackle, +10, crosses once, respects pause and mute
+    - _Requirements: 22.1, 22.2, 22.3, 22.4, 22.5, 11.3a_
+
 - [ ] 8. Manual verification in a browser
   - [ ] 8.1 Check scene readability and framing on desktop and on a phone (portrait and landscape)
     - _Requirements: 1.3, 1.5_
@@ -103,6 +115,8 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
     - _Requirements: 7.1, 7.2_
   - [ ] 8.4 Listen to all four sounds and the mute button; hit a bat; pause and resume mid-round
     - _Requirements: 10.4, 11.1, 11.2, 11.3, 11.4, 11.7, 12.5_
+  - [ ] 8.6 Check the new pace feels fair and fast, then whack a screamer and the witch, and listen to the wail, shriek, scream and cackle at different volumes
+    - _Requirements: 2.3, 11, 21, 22_
   - [ ] 8.5 Check the atmosphere: ambience loudness and mute, flicker still readable, lightning, golden entrance, epitaphs legible, lantern glow, ectoplasm trail
     - _Requirements: 13 to 19_
 

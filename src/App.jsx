@@ -4,8 +4,11 @@ import {
   unlockAudio,
   isMuted,
   setMuted as saveMuted,
-  playPop,
-  playChime,
+  playScream,
+  playShriek,
+  playScreamerScream,
+  playCackle,
+  playWitchZap,
   playBuzz,
   playGameOver,
   playThunder,
@@ -84,6 +87,10 @@ export default function App() {
         onScore: setScore,
         onTime: setTime,
         onPause: setPaused,
+        onSpawn: ({ kind }) => {
+          if (kind === 'witch') playCackle();
+          else if (kind === 'screamer') playScreamerScream();
+        },
         onLightning: ({ golden, delay }) => {
           const id = Math.random();
           setBolt({ id, golden, ...makeBolt() });
@@ -94,10 +101,11 @@ export default function App() {
         },
         onWhack: ({ kind, points, x, y, golden }) => {
           if (kind === 'bat') playBuzz();
-          else if (golden) playChime();
-          else playPop();
+          else if (kind === 'witch') playWitchZap();
+          else if (golden) playShriek();
+          else playScream();
           const id = performance.now() + Math.random();
-          setPops((p) => [...p, { id, points, x, y, golden, bad: kind === 'bat' }]);
+          setPops((p) => [...p, { id, points, x, y, golden: golden || kind === 'screamer', bad: kind === 'bat', witch: kind === 'witch' }]);
           setTimeout(() => setPops((p) => p.filter((q) => q.id !== id)), 800);
         },
         onEnd: (finalScore) => {
@@ -207,7 +215,7 @@ export default function App() {
       {pops.map((p) => (
         <div
           key={p.id}
-          className={`pop ${p.golden ? 'gold' : ''} ${p.bad ? 'bad' : ''}`}
+          className={`pop ${p.golden ? 'gold' : ''} ${p.bad ? 'bad' : ''} ${p.witch ? 'witch' : ''}`}
           style={{ left: p.x, top: p.y }}
         >
           {p.points > 0 ? `+${p.points}` : `\u2212${-p.points}`}
@@ -257,9 +265,9 @@ export default function App() {
               Whack-a-Ghost <span>3D</span>
             </h1>
             <p className="hint">
-              Tap the ghosts as they rise from the graves. Catch the rare <b className="goldtxt">golden ghost</b> for 5
-              points. Avoid the <b className="battxt">bats</b>: hitting one costs 2 points. You have {ROUND_SECONDS}{' '}
-              seconds. Press P to pause.
+              Tap the ghosts as they rise from the graves. The <b className="goldtxt">golden ghost</b> is worth 5, and
+              the witch on her broom is worth 10. Avoid the <b className="battxt">bats</b>: hitting one costs 2
+              points. You have {ROUND_SECONDS} seconds. Press P to pause.
             </p>
             <div className="best">Best score: <b>{best}</b></div>
             <button className="btn" onClick={startGame} autoFocus>

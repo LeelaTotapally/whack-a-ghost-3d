@@ -426,3 +426,9 @@ body,
     opacity: 0.35;
   }
 }
+
+.pop.witch {
+  font-size: 60px;
+  color: #c4b5fd;
+  text-shadow: 0 0 14px rgba(74, 222, 128, 0.95), 0 0 24px rgba(167, 139, 250, 0.9), 0 2px 4px #000;
+}
