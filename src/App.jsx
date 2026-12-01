@@ -13,6 +13,9 @@ import {
   playWitchScream,
   playComboChime,
   playCurse,
+  playSplit,
+  playExplosion,
+  playIceChime,
   playSparkle,
   playBossGrowl,
   playBossHit,
@@ -103,6 +106,8 @@ export default function App() {
   const [boost, setBoost] = useState(0);
   const [boss, setBoss] = useState(null);
   const [curse, setCurse] = useState(null);
+  const [freeze, setFreeze] = useState(0);
+  const [boom, setBoom] = useState(null);
   const [curseMsg, setCurseMsg] = useState(null);
   const timersRef = useRef([]);
 
@@ -132,6 +137,7 @@ export default function App() {
           }
         },
         onBoss: setBoss,
+        onFreeze: (f) => setFreeze(f ? f.left : 0),
         onCurse: (c) => {
           setCurse(c ? { type: c.type, left: c.left } : null);
           if (c && c.started) {
@@ -142,7 +148,7 @@ export default function App() {
           }
         },
         onSpawn: ({ kind }) => {
-          if (kind === 'ghost') playPop();
+          if (kind === 'ghost' || kind === 'mini' || kind === 'splitter' || kind === 'bomber' || kind === 'freezer') playPop();
           else if (kind === 'golden') {
             playPop();
             playBooooo();
@@ -160,13 +166,28 @@ export default function App() {
             setTimeout(() => playThunder(strength ?? (golden ? 1 : 0.7)), delay * 1000)
           );
         },
-        onWhack: ({ kind, points, mult, hit, defeated, x, y, golden }) => {
+        onWhack: ({ kind, points, mult, hit, defeated, power, x, y, golden }) => {
           let text;
           let cls = '';
           if (hit) {
             playBossHit();
             text = 'HIT!';
             cls = 'bad';
+          } else if (power === 'splitter') {
+            playSplit();
+            text = `SPLIT! +${points}`;
+            cls = 'pw-split';
+          } else if (power === 'bomber') {
+            playExplosion();
+            text = `BOOM! +${points}`;
+            cls = 'pw-bomb';
+            const id = Math.random();
+            setBoom(id);
+            timersRef.current.push(setTimeout(() => setBoom((b) => (b === id ? null : b)), 700));
+          } else if (power === 'freezer') {
+            playIceChime();
+            text = `FROZEN! +${points}`;
+            cls = 'pw-freeze';
           } else if (kind === 'pumpkin') {
             playSparkle();
             text = '\u00D72 POINTS!';
@@ -227,6 +248,8 @@ export default function App() {
     setRank(-1);
     setCurse(null);
     setCurseMsg(null);
+    setFreeze(0);
+    setBoom(null);
     setPops([]);
     setPhase('playing');
     gameRef.current?.start();
@@ -273,6 +296,8 @@ export default function App() {
       <div className={`curse-fog ${curse && curse.type === 'fog' ? 'on' : ''}`} aria-hidden="true" />
       <div className={`curse-speed ${curse && curse.type === 'speed' ? 'on' : ''}`} aria-hidden="true" />
       <div className={`curse-dark ${curse && curse.type === 'dark' ? 'on' : ''}`} aria-hidden="true" />
+      <div className={`freeze-frost ${freeze > 0 ? 'on' : ''}`} aria-hidden="true" />
+      {boom && <div className="boom-flash" key={boom} aria-hidden="true" />}
 
       {bolt && (
         <div className="bolt-layer" aria-hidden="true" key={bolt.id}>
@@ -310,7 +335,7 @@ export default function App() {
         </div>
       )}
 
-      {phase === 'playing' && (combo.streak > 0 || boost > 0 || boss || curse) && (
+      {phase === 'playing' && (combo.streak > 0 || boost > 0 || boss || curse || freeze > 0) && (
         <div className="status-row" aria-live="off">
           {combo.streak > 0 && (
             <div className={`chip combo ${combo.active ? 'active' : ''}`}>
@@ -323,6 +348,7 @@ export default function App() {
               Cursed {'\u00B7'} {CURSE_CHIPS[curse.type]} {'\u00B7'} {curse.left}s
             </div>
           )}
+          {freeze > 0 && <div className="chip freeze">Time frozen {'\u00B7'} {freeze}s</div>}
           {boost > 0 && <div className="chip boost">Pumpkin power \u00D72 \u00B7 {boost}s</div>}
           {boss && (
             <div className="chip boss">
@@ -390,7 +416,9 @@ export default function App() {
             </h1>
             <p className="hint">
               Whack the ghosts as they rise from the graves. <b className="goldtxt">Golden ghost</b> +5, and a boss in
-              the last 10 seconds. Three ghosts in a row doubles your points, and so does the glowing pumpkin. Leave
+              the last 10 seconds. Rare powered ghosts: <b className="splittxt">purple</b> splits in two,{' '}
+              <b className="bombtxt">red</b> blows up every ghost, <b className="freezetxt">icy blue</b> freezes time.
+              Three ghosts in a row doubles your points, and so does the glowing pumpkin. Leave
               the <b className="witchtxt">witches</b> alone: whack one and she curses you. {ROUND_SECONDS} seconds. P
               pauses.
             </p>

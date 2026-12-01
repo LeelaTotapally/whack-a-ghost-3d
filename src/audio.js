@@ -270,6 +270,47 @@ export function playCurse() {
   noiseBurst({ dur: 1.0, gain: 0.12, freq: 650, q: 0.8, attack: 0.12 });
 }
 
+/** Splitter ghost: a crack, two pitches pulling apart, then two little pops. */
+export function playSplit() {
+  noiseBurst({ dur: 0.08, gain: 0.2, freq: 3500, q: 0.8, filterType: 'highpass', attack: 0.002 });
+  tone({ type: 'triangle', from: 520, to: 1040, dur: 0.28, gain: 0.2 });
+  tone({ type: 'triangle', from: 520, to: 260, dur: 0.28, gain: 0.2 });
+  tone({ type: 'sine', from: 1000, to: 350, start: 0.16, dur: 0.14, gain: 0.22, attack: 0.004 });
+  tone({ type: 'sine', from: 700, to: 250, start: 0.23, dur: 0.14, gain: 0.22, attack: 0.004 });
+}
+
+/** Bomber ghost: a deep thump, a rolling noise blast that falls away, and a crackle. */
+export function playExplosion() {
+  if (!ctx || muted) return;
+  const t0 = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = getNoise();
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(3000, t0);
+  lp.frequency.exponentialRampToValueAtTime(90, t0 + 0.9);
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, t0);
+  amp.gain.exponentialRampToValueAtTime(0.6, t0 + 0.012);
+  amp.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.0);
+  src.connect(lp);
+  lp.connect(amp);
+  amp.connect(master);
+  src.start(t0, Math.random() * 2);
+  src.stop(t0 + 1.1);
+  tone({ type: 'sine', from: 130, to: 32, dur: 0.75, gain: 0.6, attack: 0.005 });
+  noiseBurst({ start: 0.04, dur: 0.5, gain: 0.25, freq: 1500, q: 0.7, filterType: 'highpass', attack: 0.004 });
+}
+
+/** Freezer ghost: glassy high notes with a long ring and an icy shimmer. */
+export function playIceChime() {
+  [2093, 2637, 3136, 3951].forEach((f, i) => {
+    tone({ type: 'sine', from: f, start: i * 0.07, dur: 1.0, gain: 0.14 });
+    tone({ type: 'triangle', from: f * 1.5, start: i * 0.07, dur: 0.5, gain: 0.04 });
+  });
+  noiseBurst({ start: 0.02, dur: 0.5, gain: 0.05, freq: 7000, q: 0.8, filterType: 'highpass', attack: 0.01 });
+}
+
 /** Rising chime when the double-points combo activates. */
 export function playComboChime() {
   [784, 988, 1175, 1568].forEach((f, i) => {

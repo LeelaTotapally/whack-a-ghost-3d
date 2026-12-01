@@ -43,7 +43,7 @@ App.jsx  --- new GameScene(container, callbacks) ---> GameScene
 
 Each Grave has one **slot**: a root group at the grave that holds a ghost group (body, glowing eyes with halos, mouth, crown), a witch group and an invisible hit cylinder. A slot holds at most one target at a time. The root sits below the opaque ground when idle, so a target "rises out of the hole" without clipping planes.
 
-`kind` says what the slot holds: `ghost` (white or golden), `witch`, `pumpkin` or `boss`. The pumpkin and the boss's red glow sprite are single shared objects that are attached to the chosen slot's root while in use and detached on reset.
+`kind` says what the slot holds: `ghost` (white, golden or powered), `mini` (a small ghost left by a splitter), `witch`, `pumpkin` or `boss`. The pumpkin and the boss's red glow sprite are single shared objects that are attached to the chosen slot's root while in use and detached on reset.
 
 ### State machine
 
@@ -93,6 +93,18 @@ The up-time is split 25% rising, 50% fully visible and 25% sinking. Each spawn g
 - A ghost is golden with 8% chance. A golden spawn also triggers a gold lightning flash and thunder.
 
 **Follow-up witch:** when a normal or golden ghost finishes sinking unwhacked, `_revengeWitch` runs. After the warm-up, while the round is running and not paused, it has a 30% chance to spawn a witch in the same slot straight away, if fewer than 2 witches are up. Whacked ghosts, bosses and the end of the round never trigger it.
+
+## Powered ghosts
+
+A ghost spawn after the warm-up first rolls for golden (8%). If it is not golden, a second roll gives each power its own 2.5% slice of the dice (`splitter`, `bomber`, `freezer`), so a powered ghost is never golden. `_styleGhost` then sets the body material, the eye and halo colours and which decoration is visible. All three are `kind: 'ghost'` with `g.power` set, so they use the normal ghost caps, timing and pop-up sound. Each slot owns three extra materials and a `deco` group; the group is hidden when a slot is reset or its ghost pops.
+
+| Power | Look | When whacked |
+| --- | --- | --- |
+| Splitter | Purple body and eyes, two bright orbs circling the head (`_animateDeco`) | `_spawnMinis`: up to 2 mini ghosts in the neighbouring graves (the 8 around it, shuffled), then any other free graves. A mini is `kind: 'mini'`, the purple material at 0.7 scale, and rises like a ghost with a slightly longer stay. It is worth 1, counts toward the combo like any ghost, is not counted by the ghost cap and never triggers a follow-up witch |
+| Bomber | Red body and eyes, a black cap with a fuse and a flickering spark that throws particles | `_explode`: every other `ghost` or `mini` that is rising, up or sinking starts popping (burst and ectoplasm, no combo change). Base points are `1 + cleared`, then the multiplier applies. Witches, the pumpkin and the boss are skipped. The camera shakes for 0.4 s and the UI flashes |
+| Freezer | Icy body with a glassy sheen, five ice spikes, seven drifting snowflakes (a canvas-drawn six-armed texture) | `_freeze`: `freezeLeft = 3` and `onFreeze` fires. Sinking ghosts turn around and rise again from where they are |
+
+**Freeze:** while `freezeLeft > 0` the loop uses a game delta of 0 for the round timer, the spawn timer, the pumpkin timer, the pumpkin boost and the curse timer. The ghost clocks stop for any slot that is not rising or popping, so a ghost that is up stays up (rising ghosts finish rising and then wait, popping ghosts finish popping). `ghostTime` also stands still, so bobbing and snowflakes stop. Atmosphere, lightning and particles keep running. A new freezer resets the timer to 3 s. A pause stops the freeze timer. The end of the round clears it. The icy tint eases in and out through `freezeK` (background and moonlight colour), and the UI adds frost on the screen edges and a chip with the seconds left.
 
 ## Witches, the pumpkin and the boss
 
@@ -151,6 +163,9 @@ All sounds are synthesized with oscillators, noise and gain envelopes, and go th
 | Boss growl | Very low sawtooth and square with a rough wobble and low noise |
 | Boss hit | Falling low sine thud with a noise burst |
 | Boss defeated | Rising four-note fanfare, then a held chord with a bass note |
+| Splitter | A high-pass crack, two triangle notes pulling apart (one rising, one falling), then two short falling pops |
+| Bomber | A noise blast through a low-pass that sweeps from 3000 to 90 Hz, a falling sine thump (130 to 32 Hz) and a high-pass crackle |
+| Freezer | Four glassy high sine notes (2093 to 3951 Hz) with a long ring, a triangle octave-and-a-half layer and a high-pass shimmer |
 | Game-over jingle | Four descending triangle notes |
 
 **Ambience:** two looping noise sources through slowly sweeping band-pass filters (wind and a thin howl) with gust modulation, a quiet distant thunder every 14 to 30 s, faint whispers and creaks (below), and a look-ahead scheduler playing an A-minor music-box melody with slightly detuned notes.

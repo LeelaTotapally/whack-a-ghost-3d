@@ -86,12 +86,26 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
   - [x] 10b.3 "The witch cursed you!" message naming the curse, chip, purple, fog and dark effects, curse sound
     - _Requirements: 20.3, 20.4_
 
+- [x] 10c. Powered ghosts
+  - [x] 10c.1 Rare spawn roll (2.5% per power, after the warm-up, never golden) and `_styleGhost`
+    - _Requirements: 28.1_
+  - [x] 10c.2 Distinct looks: purple with orbs, red with a fuse and sparks, icy blue with spikes and snowflakes
+    - _Requirements: 28.2_
+  - [x] 10c.3 Splitter: two mini ghosts in nearby graves, +1 each, outside the ghost cap
+    - _Requirements: 28.3, 28.4_
+  - [x] 10c.4 Bomber: clears all ghosts that are up, +1 each, flash and camera shake
+    - _Requirements: 28.5, 28.7_
+  - [x] 10c.5 Freezer: 3 s freeze of the timer, spawns and ghosts, frost and tint, countdown chip
+    - _Requirements: 28.6, 28.8_
+
 - [x] 11. Sound
   - [x] 11.1 Loud pop on ghost pop-up, soft "Boo!" on white whack, long echoing "Boooo!" on golden pop-up
     - _Requirements: 11.1, 11.2, 11.3_
   - [x] 11.2 Witch shrieky laugh when she pops up (stopped when whacked, paused or ended), high-pitched shriek when whacked
     - _Requirements: 11.4, 11.5_
   - [x] 11.3 Combo chime, pumpkin sparkle, boss growl, hit and fanfare, game-over jingle
+  - [x] 11.5 Splitting sound, explosion and icy chime for the three powered ghosts
+    - _Requirements: 11.12_
     - _Requirements: 11.6, 11.7, 11.8, 11.9_
   - [x] 11.4 Mute button covering all sound, saved preference
     - _Requirements: 11.10, 11.11_
@@ -123,7 +137,7 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
     - _Requirements: 27.1, 27.2, 27.3, 27.4_
 
 - [x] 13. Logic checks
-  - Node simulation of full rounds with a mock renderer: pace, caps, witches, follow-up witches, random curses, pumpkin, boss, combo and multiplier rules, the atmosphere curve (fog, moon colour, lightning rate), the finale lightning rate, all three curse effects and the house figure schedule
+  - Node simulation of full rounds with a mock renderer: pace, caps, witches, follow-up witches, random curses, pumpkin, boss, combo and multiplier rules, the atmosphere curve (fog, moon colour, lightning rate), the finale lightning rate, all three curse effects, the powered ghosts (rarity, splitter, bomber, freezer and the freeze) and the house figure schedule
   - _Requirements: 2, 10, 20, 21, 22, 23_
 
 - [ ] 14. Manual verification in a browser
@@ -140,9 +154,11 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
   - [ ] 14.6 Check the haunted house is visible and the window and figure look right on desktop and phone (landscape and portrait), and listen for the whispers and creaks under the music
     - _Requirements: 25, 26_
   - [ ] 14.7 Play to the end and check the last 15 seconds feel like a building storm, and whack witches until you have seen all three curses (fog, faster ghosts, darkness), read the message, and check the game stays playable in the dark
-    - _Requirements: 27, 28_
+    - _Requirements: 27, 20_
   - [ ] 14.8 Confirm top scores persist across a reload
     - _Requirements: 7_
+  - [ ] 14.9 Whack each powered ghost: check the purple one splits into two nearby ghosts, the red one clears the board with a bang, and the blue one freezes the timer and ghosts for 3 s; check each sound is clearly different and the three ghosts are easy to tell apart
+    - _Requirements: 28, 11.12_
 
 - [ ] 15. Publish
   - [ ] 15.1 Merge the pull request to `main`
