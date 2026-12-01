@@ -18,7 +18,6 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 - **Combo**: the count of consecutive successful Ghost whacks.
 - **Power-up Pumpkin**: a rare glowing pumpkin that doubles points for 10 seconds when whacked.
 - **Boss**: a big Ghost with a red glow that appears in the last 10 seconds and takes 3 whacks.
-- **Mallet**: the Halloween mallet with a jack-o'-lantern head that replaces the cursor during a Round.
 - **Top Scores**: the 5 highest final scores saved in the browser. The highest is the Best Score.
 
 ## Requirements
@@ -254,18 +253,7 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 5. IF the timer ends before the Boss is defeated, THEN THE Boss SHALL sink away and give no points.
 6. THE Boss SHALL NOT count toward the limit of visible Ghosts, and its whacks SHALL NOT change the Combo.
 
-### Requirement 24: Mallet
-
-**User story:** As a player, I want a fun whacking tool, so that every hit feels physical.
-
-#### Acceptance criteria
-
-1. WHILE a Round is running and not paused, THE Game SHALL hide the default cursor over the game area and show a Halloween Mallet with a jack-o'-lantern head following the mouse (or the finger on touch).
-2. WHEN the player clicks or taps, THE Mallet SHALL swing down with a quick animation, with its head landing on the pointer position.
-3. ON touch devices, THE Mallet SHALL fade out shortly after the finger lifts.
-4. OUTSIDE a running Round (start screen, game over, pause), THE Game SHALL show the normal cursor.
-
-### Requirement 25: Core game unchanged
+### Requirement 24: Core game unchanged
 
 #### Acceptance criteria
 
