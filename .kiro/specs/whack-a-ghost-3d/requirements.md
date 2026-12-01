@@ -15,6 +15,8 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 - **Best Score**: the highest final score saved in the browser.
 - **Bat**: a trap target that costs points when whacked.
 - **Warm-up**: the first 5 seconds of a Round.
+- **Screamer**: a rare Ghost that lunges at the camera.
+- **Witch**: a rare bonus character that flies across the top of the Scene on a broomstick.
 
 ## Requirements
 
@@ -39,7 +41,7 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 
 1. WHILE a Round is running, THE Game SHALL spawn Ghosts at randomly chosen Graves that do not already have a Ghost.
 2. WHEN a Ghost spawns, THE Ghost SHALL rise out of its Grave, stay visible for a short time, then sink back down.
-3. WHILE a Round is running, THE Game SHALL increase the pop-up speed over the Round, by shortening the spawn interval, the rise time, the visible time and the sink time.
+3. WHILE a Round is running, THE Game SHALL increase the pop-up speed over the Round. A Ghost SHALL stay up (rising, fully visible and sinking together) for about 0.8 seconds at the start of a Round, dropping to about 0.5 seconds at the end, and the gap between pop-ups SHALL shrink from about 0.9 seconds to about 0.3 seconds.
 4. DURING the first 5 seconds of a Round, THE Game SHALL show at most 1 Ghost at a time. AFTER 5 seconds, THE Game SHALL allow up to 2 Ghosts at the same time.
 5. WHEN a Round ends, THE Game SHALL stop spawning Ghosts and send any visible Ghost back down.
 
@@ -50,7 +52,7 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 #### Acceptance criteria
 
 1. WHEN the player clicks or taps a visible Ghost during a Round, THE Game SHALL add 1 point to the score.
-2. WHEN a Ghost is whacked, THE Ghost SHALL disappear with a short pop effect (scale-up, fade and particles).
+2. WHEN a Ghost is whacked, THE Ghost SHALL disappear with a short pop effect (scale-up, fade and particles) and a scream (see Requirement 11).
 3. WHEN a Ghost is whacked, THE Game SHALL show a floating "+N" indicator at the hit position.
 4. THE Game SHALL accept mouse and touch input through the same pointer handling.
 5. THE Game SHALL use a hit area slightly larger than the Ghost's visible body so that finger taps are forgiving.
@@ -130,7 +132,7 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 #### Acceptance criteria
 
 1. DURING the Warm-up, THE Game SHALL NOT spawn Bats.
-2. AFTER the Warm-up, THE Game SHALL also spawn Bats at free Graves, with at most 1 Bat visible at a time, using the same rise, stay and sink motion as Ghosts.
+2. AFTER the Warm-up, THE Game SHALL also spawn Bats at free Graves, using the same rise, stay and sink motion as Ghosts. Regular Bat spawns SHALL keep at most 1 Bat visible at a time.
 3. THE Bat SHALL look clearly different from a Ghost (dark body, flapping wings, orange eyes).
 4. WHEN the player whacks a Bat, THE Game SHALL subtract 2 points from the score, and the score SHALL NOT go below 0.
 5. WHEN a Bat is whacked, THE Game SHALL show a floating "-2" indicator and play a sound that differs from the Ghost sounds.
@@ -142,9 +144,11 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 
 #### Acceptance criteria
 
-1. WHEN a normal Ghost is whacked, THE Game SHALL play a short pop sound.
-2. WHEN a Golden Ghost is whacked, THE Game SHALL play a chime.
+1. WHEN a normal (white) Ghost is whacked, THE Game SHALL play a soft, wispy ghostly wail.
+2. WHEN a Golden Ghost is whacked, THE Game SHALL play a louder, higher-pitched shriek that is clearly different from the white Ghost's wail.
 3. WHEN a Bat is whacked, THE Game SHALL play a low buzz.
+3a. WHEN the Witch appears, THE Game SHALL play a witchy cackle.
+3b. WHEN a Screamer appears, THE Game SHALL play a harsh scream that differs from the other Ghost sounds.
 4. WHEN a Round ends, THE Game SHALL play a short game-over jingle.
 5. THE Game SHALL generate all sounds with WebAudio, without audio files.
 6. THE Game SHALL start audio only after a user gesture, to satisfy browser autoplay rules.
@@ -208,4 +212,35 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 
 ### Requirement 20: Gameplay unchanged
 
-1. THE atmosphere features SHALL NOT change round length, scoring, spawn rules or controls.
+1. THE core game SHALL keep 60-second Rounds, +1 for a Ghost, +5 for a Golden Ghost and the same controls.
+2. THE atmosphere features SHALL NOT change round length, scoring or controls.
+
+### Requirement 10 (continued): Bats after a missed Ghost
+
+1. WHEN a Ghost sinks back down without being whacked, AFTER the Warm-up, THE Game SHALL spawn a Bat from that same Grave right after, with a probability of about 30%.
+2. THE follow-up Bat MAY bring the number of visible Bats to 2, but never more.
+3. WHEN a Ghost is whacked, or when the Round ends, THE Game SHALL NOT spawn a follow-up Bat.
+
+### Requirement 21: Screamer ghost
+
+**User story:** As a player, I want a rare jump-scare ghost, so that the game can surprise me.
+
+#### Acceptance criteria
+
+1. AFTER the Warm-up, THE Game SHALL occasionally (about 5% of Ghost spawns) spawn a Screamer, with at most 1 at a time. It counts toward the limit of visible Ghosts.
+2. WHEN a Screamer spawns, THE Screamer SHALL pop up and suddenly lunge toward the camera, growing larger, with glowing red eyes and a scream sound.
+3. THE Screamer SHALL disappear about 0.5 seconds after it spawns.
+4. WHEN the player whacks a Screamer, THE Game SHALL add 5 points.
+5. THE Screamer's sound SHALL respect the mute button.
+
+### Requirement 22: Witch
+
+**User story:** As a player, I want a rare fast bonus target, so that there is a moment to chase.
+
+#### Acceptance criteria
+
+1. EVERY so often (first flight 12 to 22 seconds into the Round, then every 16 to 28 seconds, not in the last 4 seconds), THE Witch SHALL fly across the top of the Scene on a broomstick, crossing once in about 2.3 seconds.
+2. WHEN the Witch appears, THE Game SHALL play a witchy cackle that respects the mute button.
+3. WHEN the player whacks the Witch, THE Game SHALL add 10 points and the Witch SHALL disappear.
+4. THE Witch SHALL be an extra bonus character. Ghosts SHALL remain the main game.
+5. WHILE paused, THE Witch SHALL freeze with the rest of the Round.
