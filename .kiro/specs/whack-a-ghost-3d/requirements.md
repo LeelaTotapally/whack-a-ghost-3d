@@ -143,7 +143,7 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 2. WHEN a white Ghost is whacked, THE Game SHALL play a short, soft "Boo!".
 3. WHEN a Golden Ghost pops up, THE Game SHALL also play a long, echoing "Boooo!". WHEN it is whacked, THE Game SHALL play a short bright hit sound.
 4. WHEN a Bat is whacked, THE Game SHALL play a low buzz.
-5. WHEN the Witch flies across, THE Game SHALL play a weird scream-laugh. WHEN she is whacked, THE Game SHALL play a high-pitched shriek.
+5. WHILE the Witch is flying across, THE Game SHALL play a shrieky cackle for the whole flight. WHEN she is whacked, THE cackle SHALL stop and THE Game SHALL play a high-pitched shriek. THE cackle SHALL also stop when the Game is paused or the Round ends.
 6. WHEN the Combo activates double points, THE Game SHALL play a rising chime.
 7. WHEN the Power-up Pumpkin pops up, THE Game SHALL play a soft sparkle. WHEN it is whacked, THE Game SHALL play a full sparkle.
 8. WHEN the Boss appears, THE Game SHALL play a deep growl. WHEN the Boss is hit, THE Game SHALL play a thud. WHEN it is defeated, THE Game SHALL play a big triumphant fanfare.
