@@ -10,6 +10,14 @@ const NORMAL_POINTS = 1;
 const NORMAL_OPACITY = 0.93;
 const GOLD_OPACITY = 0.97;
 
+// Warm-up: for the first seconds only one ghost is up and no bats appear.
+export const WARMUP_SECONDS = 5;
+const MAX_GHOSTS_WARMUP = 1;
+const MAX_GHOSTS = 2;
+const MAX_BATS = 1;
+const BAT_CHANCE = 0.3; // chance that a spawn is a bat (after warm-up)
+const BAT_PENALTY = 2;
+
 const GRID_SPACING = 3.1;
 const HIDDEN_Y = -1.9; // fully below ground
 const UP_Y = 0.12;
@@ -26,7 +34,6 @@ function difficulty(p) {
     rise: lerp(0.4, 0.17, p), // seconds to pop up
     stay: lerp(1.35, 0.55, p), // seconds fully visible
     sink: lerp(0.4, 0.2, p), // seconds to sink back
-    maxAtOnce: p < 0.25 ? 1 : p < 0.55 ? 2 : p < 0.8 ? 3 : 4,
   };
 }
 
@@ -50,11 +57,63 @@ function buildGhostGeometry() {
   return new THREE.LatheGeometry(pts, 24);
 }
 
+function buildBat() {
+  const group = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2a1f45, roughness: 0.8, emissive: 0x1a0f33 });
+  const wingMat = new THREE.MeshStandardMaterial({
+    color: 0x1f1636,
+    roughness: 0.9,
+    emissive: 0x120a24,
+    side: THREE.DoubleSide,
+  });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), bodyMat);
+  body.scale.set(1, 1.1, 0.9);
+  body.castShadow = true;
+  group.add(body);
+
+  const earGeo = new THREE.ConeGeometry(0.09, 0.22, 6);
+  [-1, 1].forEach((side) => {
+    const ear = new THREE.Mesh(earGeo, bodyMat);
+    ear.position.set(side * 0.15, 0.34, 0);
+    ear.rotation.z = -side * 0.2;
+    group.add(ear);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), eyeMat);
+    eye.position.set(side * 0.11, 0.08, 0.24);
+    group.add(eye);
+  });
+
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0.18);
+  shape.lineTo(0.55, 0.42);
+  shape.lineTo(0.95, 0.12);
+  shape.lineTo(0.78, 0.02);
+  shape.lineTo(0.62, 0.1);
+  shape.lineTo(0.5, -0.05);
+  shape.lineTo(0.3, 0.02);
+  shape.lineTo(0, -0.15);
+  shape.closePath();
+  const wingGeo = new THREE.ShapeGeometry(shape);
+  const wings = [-1, 1].map((side) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * 0.22, 0.05, 0);
+    const wing = new THREE.Mesh(wingGeo, wingMat);
+    wing.scale.x = side;
+    wing.castShadow = true;
+    pivot.add(wing);
+    group.add(pivot);
+    return { pivot, side };
+  });
+  group.position.y = 0.85;
+  return { group, wings };
+}
+
 export class GameScene {
   /**
    * @param {HTMLElement} container element the canvas is appended to
    * @param {object} cb callbacks: onScore(score), onTime(secondsLeft),
-   *   onWhack({points, x, y, golden}), onEnd(finalScore)
+   *   onWhack({kind, points, x, y, golden}), onEnd(finalScore), onPause(paused)
    */
   constructor(container, cb = {}) {
     this.container = container;
@@ -65,6 +124,8 @@ export class GameScene {
     this.timeLeft = ROUND_SECONDS;
     this.lastShownTime = ROUND_SECONDS;
     this.spawnTimer = 0;
+    this.paused = false;
+    this.gameTime = 0; // advances only while not paused; drives all animation
 
     this.ghosts = [];
     this.particles = [];
@@ -370,9 +431,11 @@ export class GameScene {
 
       const normalMat = makeNormalMat();
       const goldMat = makeGoldMat();
+      const ghostGroup = new THREE.Group();
+      root.add(ghostGroup);
       const body = new THREE.Mesh(this.ghostGeo, normalMat);
       body.castShadow = true;
-      root.add(body);
+      ghostGroup.add(body);
 
       const eyeL = new THREE.Mesh(this.eyeGeo, this.eyeMat);
       eyeL.position.set(-0.17, 0.98, 0.4);
@@ -382,13 +445,17 @@ export class GameScene {
       const mouth = new THREE.Mesh(this.mouthGeo, this.eyeMat);
       mouth.position.set(0, 0.73, 0.46);
       mouth.scale.set(1.2, 1.7, 0.5);
-      root.add(eyeL, eyeR, mouth);
+      ghostGroup.add(eyeL, eyeR, mouth);
 
       const crown = new THREE.Mesh(this.crownGeo, goldMat);
       crown.rotation.x = Math.PI / 2;
       crown.position.y = 1.62;
       crown.visible = false;
-      root.add(crown);
+      ghostGroup.add(crown);
+
+      const bat = buildBat();
+      bat.group.visible = false;
+      root.add(bat.group);
 
       const hit = new THREE.Mesh(this.hitGeo, this.hitMat);
       hit.position.y = 0.8;
@@ -404,6 +471,10 @@ export class GameScene {
         goldMat,
         sinkFrom: UP_Y,
         crown,
+        ghostGroup,
+        batGroup: bat.group,
+        wings: bat.wings,
+        kind: 'ghost', // ghost | bat
         hit,
         state: 'idle', // idle | rising | up | sinking | popping
         t: 0,
@@ -422,15 +493,30 @@ export class GameScene {
     this.timeLeft = ROUND_SECONDS;
     this.lastShownTime = ROUND_SECONDS;
     this.spawnTimer = 0.6;
+    this.gameTime = 0;
+    this.setPaused(false);
     this.running = true;
     this.ghosts.forEach((g) => this._resetGhost(g));
     this.cb.onScore?.(0);
     this.cb.onTime?.(ROUND_SECONDS);
   }
 
+  /** Freezes or resumes the round (timer, spawns, ghosts, bats, particles). */
+  setPaused(value) {
+    if (this.paused === value) return;
+    if (value && !this.running) return; // nothing to pause
+    this.paused = value;
+    this.cb.onPause?.(value);
+  }
+
+  togglePause() {
+    this.setPaused(!this.paused);
+  }
+
   /** Stops spawning and sends any visible ghost back down. */
   stop() {
     this.running = false;
+    this.paused = false;
     this.ghosts.forEach((g) => {
       if (g.state === 'rising' || g.state === 'up') {
         g.state = 'sinking';
@@ -449,21 +535,41 @@ export class GameScene {
     g.root.scale.setScalar(1);
   }
 
-  _spawnGhost(d, p) {
-    const active = this.ghosts.filter((g) => g.state !== 'idle').length;
-    if (active >= d.maxAtOnce) return;
+  /** Picks what to spawn (ghost or bat) and where, respecting the caps. */
+  _spawnTarget(d, elapsed) {
     const free = this.ghosts.filter((g) => g.state === 'idle');
     if (!free.length) return;
-    const g = free[Math.floor(Math.random() * free.length)];
 
-    g.golden = Math.random() < GOLDEN_CHANCE;
-    g.body.material = g.golden ? g.goldMat : g.normalMat;
-    g.crown.visible = g.golden;
-    g.dur = {
-      rise: g.golden ? d.rise * 0.8 : d.rise,
-      stay: g.golden ? d.stay * 0.75 : d.stay,
-      sink: d.sink,
-    };
+    const live = this.ghosts.filter((g) => g.state !== 'idle');
+    const ghostsUp = live.filter((g) => g.kind === 'ghost').length;
+    const batsUp = live.filter((g) => g.kind === 'bat').length;
+    const maxGhosts = elapsed < WARMUP_SECONDS ? MAX_GHOSTS_WARMUP : MAX_GHOSTS;
+    const batsAllowed = elapsed >= WARMUP_SECONDS && batsUp < MAX_BATS;
+
+    let kind = null;
+    if (batsAllowed && Math.random() < BAT_CHANCE) kind = 'bat';
+    else if (ghostsUp < maxGhosts) kind = 'ghost';
+    else if (batsAllowed) kind = 'bat';
+    if (!kind) return;
+
+    const g = free[Math.floor(Math.random() * free.length)];
+    g.kind = kind;
+    g.ghostGroup.visible = kind === 'ghost';
+    g.batGroup.visible = kind === 'bat';
+
+    if (kind === 'ghost') {
+      g.golden = Math.random() < GOLDEN_CHANCE;
+      g.body.material = g.golden ? g.goldMat : g.normalMat;
+      g.crown.visible = g.golden;
+      g.dur = {
+        rise: g.golden ? d.rise * 0.8 : d.rise,
+        stay: g.golden ? d.stay * 0.75 : d.stay,
+        sink: d.sink,
+      };
+    } else {
+      g.golden = false;
+      g.dur = { rise: d.rise, stay: d.stay, sink: d.sink };
+    }
     g.state = 'rising';
     g.t = 0;
     g.root.visible = true;
@@ -480,7 +586,7 @@ export class GameScene {
 
   // ----------------------------------------------------------------- input
   _onPointerDown(e) {
-    if (!this.running) return;
+    if (!this.running || this.paused) return;
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -498,17 +604,18 @@ export class GameScene {
   }
 
   _whack(ghost, sx, sy) {
-    const points = ghost.golden ? GOLDEN_POINTS : NORMAL_POINTS;
-    this.score += points;
+    const isBat = ghost.kind === 'bat';
+    const points = isBat ? -BAT_PENALTY : ghost.golden ? GOLDEN_POINTS : NORMAL_POINTS;
+    this.score = Math.max(0, this.score + points); // score never goes below 0
     ghost.state = 'popping';
     ghost.t = 0;
     this._burst(ghost);
     this.cb.onScore?.(this.score);
-    this.cb.onWhack?.({ points, x: sx, y: sy, golden: ghost.golden });
+    this.cb.onWhack?.({ kind: ghost.kind, points, x: sx, y: sy, golden: ghost.golden });
   }
 
   _burst(ghost) {
-    const color = ghost.golden ? 0xfbbf24 : 0xb4f5c8;
+    const color = ghost.kind === 'bat' ? 0xf97316 : ghost.golden ? 0xfbbf24 : 0xb4f5c8;
     const origin = ghost.root.position.clone();
     origin.y += 0.9;
     const count = ghost.golden ? 24 : 14;
@@ -561,11 +668,16 @@ export class GameScene {
       }
       case 'popping': {
         const k = clamp01(g.t / 0.14);
-        g.root.scale.setScalar(1 + k * 0.35);
-        g.body.material.opacity = (g.golden ? GOLD_OPACITY : NORMAL_OPACITY) * (1 - k);
-        if (k >= 1) {
-          g.body.material.opacity = g.golden ? GOLD_OPACITY : NORMAL_OPACITY;
-          this._resetGhost(g);
+        if (g.kind === 'bat') {
+          g.root.scale.setScalar(1 - k * 0.9); // bats shrink away
+          if (k >= 1) this._resetGhost(g);
+        } else {
+          g.root.scale.setScalar(1 + k * 0.35);
+          g.body.material.opacity = (g.golden ? GOLD_OPACITY : NORMAL_OPACITY) * (1 - k);
+          if (k >= 1) {
+            g.body.material.opacity = g.golden ? GOLD_OPACITY : NORMAL_OPACITY;
+            this._resetGhost(g);
+          }
         }
         break;
       }
@@ -576,6 +688,12 @@ export class GameScene {
       g.root.rotation.z = sway * 0.06;
       g.root.rotation.y = Math.sin(time * 1.5 + g.phase) * 0.25;
       if (g.golden) g.crown.rotation.z += dt * 3;
+    }
+    if (g.kind === 'bat' && g.state !== 'idle') {
+      const flap = Math.sin(time * 24 + g.phase) * 0.7;
+      g.wings.forEach(({ pivot, side }) => {
+        pivot.rotation.z = side * (0.25 + flap);
+      });
     }
   }
 
@@ -598,10 +716,13 @@ export class GameScene {
 
   _loop() {
     // Clamp dt so a backgrounded tab does not skip the round.
-    const dt = Math.min(this.clock.getDelta(), 0.1);
-    const time = this.clock.elapsedTime;
+    // While paused, dt is 0 and gameTime stands still, so everything freezes.
+    const frameDt = Math.min(this.clock.getDelta(), 0.1);
+    const dt = this.paused ? 0 : frameDt;
+    this.gameTime += dt;
+    const time = this.gameTime;
 
-    if (this.running) {
+    if (this.running && !this.paused) {
       this.timeLeft -= dt;
       const shown = Math.max(0, Math.ceil(this.timeLeft));
       if (shown !== this.lastShownTime) {
@@ -613,9 +734,10 @@ export class GameScene {
       } else {
         const p = clamp01(1 - this.timeLeft / ROUND_SECONDS);
         const d = difficulty(p);
+        const elapsed = ROUND_SECONDS - this.timeLeft;
         this.spawnTimer -= dt;
         if (this.spawnTimer <= 0) {
-          this._spawnGhost(d, p);
+          this._spawnTarget(d, elapsed);
           // small jitter so the rhythm isn't predictable
           this.spawnTimer = d.spawnEvery * (0.7 + Math.random() * 0.6);
         }
