@@ -252,11 +252,15 @@ export function stopWitchLaugh() {
   setTimeout(() => bus.disconnect(), 400);
 }
 
-/** High-pitched shriek when the witch is whacked. */
-export function playWitchShriek() {
-  tone({ type: 'sawtooth', from: 2000, to: 3700, dur: 0.55, gain: 0.22, attack: 0.015, vibrato: { rate: 18, depth: 150 }, filter: 6500 });
-  tone({ type: 'sine', from: 4000, to: 5300, dur: 0.5, gain: 0.06, attack: 0.02, vibrato: { rate: 20, depth: 200 } });
-  noiseBurst({ dur: 0.45, gain: 0.07, freq: 5500, q: 1.2, attack: 0.02 });
+/** A high-pitched "Aaaah!" scream when the witch is whacked: a sung "ah" that jumps up, then wails down. */
+export function playWitchScream() {
+  const ah = [[800, 6], [1250, 6], [2600, 8]];
+  voice({ from: 900, to: 2000, dur: 0.22, gain: 0.3, attack: 0.012, formants: ah, vibrato: { rate: 9, depth: 40 } });
+  voice({ from: 2000, to: 760, start: 0.2, dur: 0.75, gain: 0.3, attack: 0.02, formants: ah, vibrato: { rate: 11, depth: 70 } });
+  // a piercing layer on top and a rasp so it sounds like a scream, not a tone
+  tone({ type: 'sawtooth', from: 2300, to: 3600, dur: 0.22, gain: 0.08, attack: 0.01, vibrato: { rate: 16, depth: 160 }, filter: 6500 });
+  tone({ type: 'sawtooth', from: 3600, to: 1500, start: 0.2, dur: 0.7, gain: 0.07, attack: 0.02, vibrato: { rate: 18, depth: 140 }, filter: 6500 });
+  noiseBurst({ dur: 0.9, gain: 0.09, freq: 3200, q: 0.9, attack: 0.02 });
 }
 
 /** Rising chime when the double-points combo activates. */

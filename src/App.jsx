@@ -10,7 +10,7 @@ import {
   playGoldHit,
   playWitchLaugh,
   stopWitchLaugh,
-  playWitchShriek,
+  playWitchScream,
   playComboChime,
   playSparkle,
   playBossGrowl,
@@ -152,7 +152,7 @@ export default function App() {
             cls = 'gold';
           } else if (kind === 'witch') {
             stopWitchLaugh();
-            playWitchShriek();
+            playWitchScream();
             text = `+${points}`;
             cls = 'witch';
           } else if (kind === 'boss') {

@@ -147,7 +147,7 @@ All sounds are synthesized with oscillators, noise and gain envelopes, and go th
 | Golden whack | Two short bright sine notes |
 | Bat buzz | Low filtered sawtooth and square |
 | Witch shrieky cackle | About 2.3 s, matching the flight: 17 wobbling band-passed sawtooth "hee" notes, a shrieking swell every fourth note and a long shriek at the end. All notes go through one bus that is faded out when she is whacked, the game pauses or the round ends |
-| Witch shriek | Sawtooth sweep 2000 to 3700 Hz with fast vibrato, a sine above and bright noise |
+| Witch scream (when whacked) | A sung "ah" through three formant filters that jumps up (900 to 2000 Hz) then wails down (2000 to 760 Hz) with vibrato, plus a piercing sawtooth layer and a noise rasp, about 1 s |
 | Combo chime | Four rising sine notes with a triangle octave |
 | Pumpkin sparkle | A quick rising sweep plus random high twinkles (quiet version on pop-up) |
 | Boss growl | Very low sawtooth and square with a rough wobble and low noise |
