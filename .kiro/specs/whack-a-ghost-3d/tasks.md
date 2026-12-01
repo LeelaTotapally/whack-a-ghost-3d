@@ -80,6 +80,14 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
   - [x] 10.5 Boss: last 10 s, 3 whacks, +15, big with red glow, sinks away at the end, hearts on screen
     - _Requirements: 23.1, 23.2, 23.3, 23.4, 23.5, 23.6_
 
+- [x] 10b. Witch curse
+  - [x] 10b.1 Curse roll per flight, cast halfway, cancelled if whacked first
+    - _Requirements: 28.1, 28.5_
+  - [x] 10b.2 Speed curse and fog curse for 5 s, pause-safe
+    - _Requirements: 28.2, 28.6, 28.7_
+  - [x] 10b.3 "The witch cursed you!" message, chip, purple and fog effects, curse sound
+    - _Requirements: 28.3, 28.4_
+
 - [x] 11. Sound
   - [x] 11.1 Loud pop on ghost pop-up, soft "Boo!" on white whack, long echoing "Boooo!" on golden pop-up
     - _Requirements: 11.1, 11.2, 11.3_
@@ -109,9 +117,15 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
     - _Requirements: 24.1, 24.2, 24.3, 24.4, 24.5, 24.7, 24.8_
   - [x] 12.8 Escalating music: tempo from slow to fast, louder wind, more thunder, drone and clashing notes
     - _Requirements: 24.2, 24.3, 24.6_
+  - [x] 12.9 Haunted house with a flickering window and a figure that passes it
+    - _Requirements: 25.1, 25.2, 25.3, 25.4, 25.5_
+  - [x] 12.10 Faint whispers and creaks in the ambience, behind the mute
+    - _Requirements: 26.1, 26.2, 26.3, 26.4_
+  - [x] 12.11 Stormy finale: strikes keep getting more frequent in the last 15 s, stronger flashes and thunder, no overlapping flashes
+    - _Requirements: 27.1, 27.2, 27.3, 27.4_
 
 - [x] 13. Logic checks
-  - Node simulation of full rounds with a mock renderer: pace, caps, bats, follow-up bats, witch, pumpkin, boss, combo and multiplier rules, and the atmosphere curve (fog, moon colour, lightning rate)
+  - Node simulation of full rounds with a mock renderer: pace, caps, bats, follow-up bats, witch, pumpkin, boss, combo and multiplier rules, the atmosphere curve (fog, moon colour, lightning rate), the finale lightning rate, the witch curse and the house figure schedule
   - _Requirements: 2, 10, 20, 21, 22, 23_
 
 - [ ] 14. Manual verification in a browser
@@ -125,7 +139,11 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
     - _Requirements: 12, 14_
   - [ ] 14.5 Play a whole round and check the atmosphere escalates smoothly (calm start, red moon and thick fog by the last 10 s, faster music, more lightning) and the scene stays readable
     - _Requirements: 24_
-  - [ ] 14.6 Confirm top scores persist across a reload
+  - [ ] 14.6 Check the haunted house is visible and the window and figure look right on desktop and phone (landscape and portrait), and listen for the whispers and creaks under the music
+    - _Requirements: 25, 26_
+  - [ ] 14.7 Play to the end and check the last 15 seconds feel like a building storm, and trigger the witch curse (both kinds) and read the message
+    - _Requirements: 27, 28_
+  - [ ] 14.8 Confirm top scores persist across a reload
     - _Requirements: 7_
 
 - [ ] 15. Publish

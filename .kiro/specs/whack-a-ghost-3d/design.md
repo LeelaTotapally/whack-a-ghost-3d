@@ -24,7 +24,7 @@ App.jsx  --- new GameScene(container, callbacks) ---> GameScene
 | File | Responsibility |
 | --- | --- |
 | `index.html`, `src/main.jsx` | Vite entry, mounts `<App />`, imports the bundled Creepster font |
-| `src/App.jsx` | Phases, HUD, chips, overlays, top scores, sound wiring |
+| `src/App.jsx` | Phases, HUD, chips, overlays, curse message, top scores, sound wiring |
 | `src/GameScene.js` | 3D scene, game loop, spawn logic, raycast input, scoring, effects, pause |
 | `src/audio.js` | WebAudio sound effects, ambience (wind, thunder, music box) and mute state |
 | `src/styles.css` | Palette variables, HUD, panels, buttons, animations |
@@ -96,7 +96,7 @@ The up-time is split 25% rising, 50% fully visible and 25% sinking. Each spawn g
 
 ## Bonus characters
 
-- **Witch:** a small broomstick witch (robe, head, hat, broom, green glow) with a large invisible hit sphere. A flight crosses the scene along `z = -1` at `y` about 3.1 to 3.8 with a gentle bob, in 2.3 s, trailing green and purple sparks. First flight 12 to 22 s in, then every 16 to 28 s, never in the last 4 s. The timer only counts while the round runs and is not paused.
+- **Witch:** a small broomstick witch (robe, head, hat, broom, green glow) with a large invisible hit sphere. A flight crosses the scene along `z = -1` at `y` about 3.1 to 3.8 with a gentle bob, in 2.3 s, trailing green and purple sparks. First flight 12 to 22 s in, then every 16 to 28 s, never in the last 4 s. The timer only counts while the round runs and is not paused. At the start of a flight she may be given a curse (see Witch curse).
 - **Power-up pumpkin:** the jack-o'-lantern model with a big gold halo, a dedicated scene point light that follows it (intensity 0 when none is up) and rising sparkles. First one 14 to 24 s in, then every 20 to 32 s, never in the last 12 s or while the boost is active. It stays 1.6x as long as a ghost. Whacking it sets `boostLeft = 10` (a re-whack restarts it) and reports whole seconds through `onBoost`.
 - **Boss:** one per round, at the last 10 s, in the center slot if free. Scale 2.1, red-glowing body material, red eyes and halo, a red glow sprite. `hp = 3`. Each of the first two whacks swells and shakes it and reports `onBoss({hp})`. The third pops it for 15 points. It never sinks on its own. When the round ends it sinks away with no points.
 
@@ -155,7 +155,11 @@ All sounds are synthesized with oscillators, noise and gain envelopes, and go th
 | Boss defeated | Rising four-note fanfare, then a held chord with a bass note |
 | Game-over jingle | Four descending triangle notes |
 
-**Ambience:** two looping noise sources through slowly sweeping band-pass filters (wind and a thin howl) with gust modulation, a quiet distant thunder every 14 to 30 s, and a look-ahead scheduler playing an A-minor music-box melody with slightly detuned notes. It goes through one fading-in bus into the master gain, starts on the first Play press and stops on unmount.
+**Ambience:** two looping noise sources through slowly sweeping band-pass filters (wind and a thin howl) with gust modulation, a quiet distant thunder every 14 to 30 s, faint whispers and creaks (below), and a look-ahead scheduler playing an A-minor music-box melody with slightly detuned notes.
+
+**Whispers and creaks:** `whisper()` plays white noise through two moving band-pass filters that glide between vowel positions on each of 3 to 5 syllables, plus a quiet high band-pass for the breathy "sss". `creak()` plays a low sawtooth (70 to 130 Hz) whose pitch and loudness follow random jittery curves (stick-slip), through a sharp resonance at 400 to 900 Hz. Both are panned to a random side, go through the ambience bus (so mute covers them) and repeat at random gaps (whispers every 8 to 17 s, creaks every 11 to 22 s, up to 50% shorter at full tension).
+
+**Curse sound:** a falling sawtooth, a rising triangle and a noise swoosh. It goes through one fading-in bus into the master gain, starts on the first Play press and stops on unmount.
 
 ## Atmosphere
 
@@ -175,10 +179,28 @@ All sounds are synthesized with oscillators, noise and gain envelopes, and go th
   | Distant thunder gap | 14 to 30 s | 40% of that |
   | Drone and clashing notes | none | low 55 Hz throb (55 and 58 Hz beating) from tension 0.3, tritone notes from 0.5, more detuned notes |
 
+  | Finale (last 15 s) | | Strike gap falls continuously from about 6 s to about 1.3 to 2 s; flash up to 40% stronger; thunder louder (0.7 to 1.0) and delay down to about 0.1 s |
+
   The camera looks down at the ground, so the 3D moon is off screen. The engine reports `onAtmosphere({tension, red})`, and React sets the CSS variables `--tension` and `--red` on the app root (no re-render). A DOM moon disc (pale and blood layers cross-faded by `--red`) sits top-left, and a red vignette fades in with `--tension`. The same callback calls `setAmbienceTension(tension)` in `audio.js`, which changes the music tempo, wind and thunder, and fades in the drone. The 3D moon mesh and glow are also tinted for consistency.
 - **Lightning:** a countdown on `gameTime` (14 to 30 s) starts a flash (two quick pulses then a decay) that adds light and tints the background and fog. `onLightning({golden, delay})` makes React draw a random SVG bolt and play thunder after `delay`. With `prefers-reduced-motion` the 3D flash is scaled to 30%.
 - **Ghost eyes and ectoplasm:** per-ghost eye and halo materials, placed on the head surface. On a whack, 11 additive green sprites spawn in a column and fade over about 1.5 s, plus a puddle that fades over 2.2 s. Bats and pumpkins leave none.
 - **UI font:** `@fontsource/creepster` is imported in `main.jsx`. The timer turns `#e11d2e` and pulses when fewer than 10 seconds remain.
+
+## Haunted house
+
+`_buildHouse` builds a low, wide silhouette from flat near-black materials (a box, an extruded triangular roof, a crooked tower with a cone roof, and a chimney), placed at `x = 3, z = -8.8` and turned slightly toward the camera. The camera looks down, so only the lower part of the background is on screen. At that depth the highest visible point is about `y = 3.7` in landscape (the apex of the tower may be cut off), and more is visible in portrait where the camera pulls back. The house is therefore kept low, with the lit window around `y = 1.35`.
+
+- **Window:** a plane with a `MeshBasicMaterial` (fog disabled so it glows through thick fog) with a pane cross and frame, and an additive halo sprite. `_updateHouse` sets its brightness every frame from two sines (a slow flicker and a faster one) minus a rare dropout (`sin(...)^30`), capped at 0.85 so it stays dim.
+- **Figure:** a flat black torso and head, in front of the window. Every 12 to 26 s of game time it walks across the window in 3.4 s, stopping for a moment in the middle. The timers use game time, so a pause freezes them.
+- The house is decoration only. It has no hit area and is far behind the fence.
+
+## Witch curse
+
+A flight rolls a 40% chance of a curse when she spawns (never with fewer than 8 s left), with a 50/50 pick of `speed` or `fog`. About 45% of the way across, `_castCurse` sets `curse = { type, left: 5 }` and calls `onCurse({type, left, started: true})`. If she is whacked first, the curse never happens. The countdown runs on game time, reports each whole second through `onCurse`, and ends with `onCurse(null)`. It also ends when a new round starts or the round ends.
+
+- **Speed:** `_speedMul()` is 1.6 while the curse is on. It scales each non-boss slot's animation clock and the spawn timer, so ghosts, bats and the pumpkin rise, stay and sink faster and pop up more often.
+- **Fog:** `curseFogK` eases toward 1, and the fog density blends from the tension-based value to 0.075.
+- **UI:** a 2.8 s message "The witch cursed you!" in a purple glow with a line saying what the curse is, a purple chip with the seconds left, a purple pulsing inner glow for the speed curse, and a drifting fog overlay for the fog curse. `playCurse()` plays a dark swoosh.
 
 ## Pause
 

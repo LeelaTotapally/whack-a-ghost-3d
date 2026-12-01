@@ -26,6 +26,13 @@ const POWER_SECONDS = 10; // how long the power-up pumpkin doubles points
 const PUMPKIN_FIRST = [14, 24]; // seconds into the round for the first power-up pumpkin
 const PUMPKIN_GAP = [20, 32]; // seconds between power-up pumpkins
 
+const FINALE_SECONDS = 15; // in the last N seconds the storm keeps building
+
+const CURSE_CHANCE = 0.4; // chance that a witch flight casts a curse
+const CURSE_SECONDS = 5;
+const CURSE_SPEED = 1.6; // how much faster ghosts move under the speed curse
+const CURSE_FOG = 0.075; // fog density under the fog curse
+
 const BOSS_WINDOW = 10; // the boss appears in the last N seconds
 const BOSS_HITS = 3;
 const BOSS_POINTS = 15;
@@ -300,10 +307,10 @@ export class GameScene {
    * @param {HTMLElement} container element the canvas is appended to
    * @param {object} cb callbacks: onScore(score), onTime(secondsLeft),
    *   onWhack({kind, points, x, y, golden}), onEnd(finalScore), onPause(paused),
-   *   onLightning({golden, delay}) where delay is seconds until the thunder is heard,
+   *   onLightning({golden, delay, strength}) where delay is seconds until the thunder is heard,
    *   onSpawn({kind}) for ghost/golden/boss/pumpkin/witch, onCombo({streak, active, activated, broke}),
    *   onBoost({left}) seconds of double points left, onBoss({hp, max}) or null,
-   *   onAtmosphere({tension, red}) as the graveyard gets scarier
+   *   onAtmosphere({tension, red}) as the graveyard gets scarier, onCurse({type, left, started}) or null
    */
   constructor(container, cb = {}) {
     this.container = container;
@@ -330,6 +337,12 @@ export class GameScene {
     this.sparkT = 0;
     this.tension = 0;
     this.lastReported = -1;
+    this.curse = null; // { type: 'speed' | 'fog', left }
+    this.lastCurseShown = 0;
+    this.curseFogK = 0;
+    this.nextFigure = 9 + Math.random() * 6;
+    this.figureT = -1;
+    this.goldenPending = false;
     this.goo = [];
     this.glowTex = makeGlowTexture();
 
@@ -646,6 +659,8 @@ export class GameScene {
       this.pumpkins.push({ ...pk, phase: Math.random() * 10 });
     });
 
+    this._buildHouse();
+
     // Fence along the back
     const fenceMat = new THREE.MeshStandardMaterial({ color: 0x1a1824, roughness: 0.7, metalness: 0.4 });
     const post = new THREE.BoxGeometry(0.1, 1.1, 0.1);
@@ -661,6 +676,111 @@ export class GameScene {
     const rail2 = rail.clone();
     rail2.position.y = 0.4;
     this.scene.add(rail2);
+  }
+
+  /** A dark haunted house far behind the graves: one flickering window, and a figure that passes it. */
+  _buildHouse() {
+    const house = new THREE.Group();
+    const wall = new THREE.MeshBasicMaterial({ color: 0x07050d });
+    const roofMat = new THREE.MeshBasicMaterial({ color: 0x050409 });
+    const add = (geo, mat, x, y, z) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      house.add(m);
+      return m;
+    };
+
+    add(new THREE.BoxGeometry(5.4, 2.3, 3), wall, 0, 1.15, 0); // main block
+    const roofShape = new THREE.Shape();
+    roofShape.moveTo(-3.05, 0);
+    roofShape.lineTo(3.05, 0);
+    roofShape.lineTo(0, 1.4);
+    roofShape.closePath();
+    const roofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: 3.4, bevelEnabled: false });
+    roofGeo.translate(0, 0, -1.7);
+    add(roofGeo, roofMat, 0, 2.3, 0);
+    add(new THREE.BoxGeometry(1.4, 3.3, 1.4), wall, -2.9, 1.65, 0.2); // crooked tower
+    add(new THREE.ConeGeometry(1.1, 1.3, 4), roofMat, -2.9, 3.95, 0.2).rotation.y = Math.PI / 4;
+    add(new THREE.BoxGeometry(0.45, 1.1, 0.45), wall, 1.6, 3.1, -0.3); // chimney
+
+    // The one lit window, on the front face.
+    const WIN_Z = 1.52;
+    const winMat = new THREE.MeshBasicMaterial({ color: 0xffb347, fog: false });
+    const win = add(new THREE.PlaneGeometry(0.75, 1.05), winMat, 0.9, 1.35, WIN_Z);
+    const frameMat = new THREE.MeshBasicMaterial({ color: 0x050409 });
+    add(new THREE.BoxGeometry(0.07, 1.05, 0.04), frameMat, 0.9, 1.35, WIN_Z + 0.02); // panes
+    add(new THREE.BoxGeometry(0.75, 0.07, 0.04), frameMat, 0.9, 1.35, WIN_Z + 0.02);
+    add(new THREE.BoxGeometry(0.9, 0.08, 0.05), frameMat, 0.9, 1.9, WIN_Z + 0.02); // frame
+    add(new THREE.BoxGeometry(0.9, 0.08, 0.05), frameMat, 0.9, 0.8, WIN_Z + 0.02);
+    add(new THREE.BoxGeometry(0.08, 1.15, 0.05), frameMat, 0.5, 1.35, WIN_Z + 0.02);
+    add(new THREE.BoxGeometry(0.08, 1.15, 0.05), frameMat, 1.3, 1.35, WIN_Z + 0.02);
+
+    const halo = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.glowTex,
+        color: 0xff9a3c,
+        transparent: true,
+        opacity: 0.3,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        fog: false,
+      })
+    );
+    halo.scale.set(3.4, 3.8, 1);
+    halo.position.set(0.9, 1.35, WIN_Z + 0.05);
+    house.add(halo);
+
+    // A shadowy figure that slides past the window, in front of the glow.
+    const figMat = new THREE.MeshBasicMaterial({ color: 0x030206, fog: false, side: THREE.DoubleSide });
+    const torso = new THREE.Shape();
+    torso.moveTo(-0.12, 0);
+    torso.lineTo(0.12, 0);
+    torso.lineTo(0.09, 0.4);
+    torso.quadraticCurveTo(0, 0.48, -0.09, 0.4);
+    torso.closePath();
+    const figure = new THREE.Group();
+    figure.add(new THREE.Mesh(new THREE.ShapeGeometry(torso), figMat));
+    const head = new THREE.Mesh(new THREE.CircleGeometry(0.08, 14), figMat);
+    head.position.y = 0.55;
+    figure.add(head);
+    figure.position.set(0.9, 0.9, WIN_Z + 0.01);
+    figure.visible = false;
+    house.add(figure);
+
+    house.position.set(3.0, 0, -8.8);
+    house.rotation.y = -0.2;
+    this.scene.add(house);
+    this.house = { group: house, winMat, halo, figure, winX: 0.9 };
+  }
+
+  /** Window flicker, and the figure that passes it every so often. */
+  _updateHouse(dt, time) {
+    const h = this.house;
+    const dropout = Math.pow(Math.max(0, Math.sin(time * 0.8 + 2)), 30); // now and then the light nearly dies
+    const flick = 0.5 + 0.2 * Math.sin(time * 9) * Math.sin(time * 3.7) + 0.1 * Math.sin(time * 23);
+    const k = Math.min(0.85, Math.max(0.12, flick * (1 - 0.85 * dropout)));
+    h.winMat.color.setRGB(k, k * 0.6, k * 0.22);
+    h.halo.material.opacity = 0.42 * k;
+
+    this.nextFigure -= dt;
+    if (this.nextFigure <= 0 && this.figureT < 0) {
+      this.figureT = 0;
+      this.nextFigure = 12 + Math.random() * 14;
+    }
+    if (this.figureT >= 0) {
+      this.figureT += dt;
+      const dur = 3.4;
+      const k2 = Math.min(1, this.figureT / dur);
+      // walks across, stops for a moment in the middle as if looking out, then walks on
+      const eased = k2 < 0.42 ? k2 / 0.42 * 0.5 : k2 < 0.58 ? 0.5 : 0.5 + (k2 - 0.58) / 0.42 * 0.5;
+      h.figure.position.x = h.winX - 0.5 + eased;
+      h.figure.position.y = 0.9 + Math.sin(this.figureT * 6) * 0.01;
+      h.figure.visible = true;
+      if (k2 >= 1) {
+        this.figureT = -1;
+        h.figure.visible = false;
+      }
+    }
   }
 
   _buildGhosts() {
@@ -889,6 +1009,9 @@ export class GameScene {
     w.t = 0;
     w.dir = Math.random() < 0.5 ? 1 : -1;
     w.y0 = 3.1 + Math.random() * 0.7;
+    // Sometimes she casts a curse halfway across. Whack her first and it never happens.
+    w.cast = false;
+    w.curse = Math.random() < CURSE_CHANCE && this.timeLeft > 8 ? (Math.random() < 0.5 ? 'speed' : 'fog') : null;
     w.group.visible = true;
     this.nextWitch = WITCH_GAP[0] + Math.random() * (WITCH_GAP[1] - WITCH_GAP[0]);
     this.cb.onSpawn?.({ kind: 'witch' });
@@ -915,7 +1038,28 @@ export class GameScene {
       const tail = new THREE.Vector3(x - w.dir * 2.2, w.group.position.y, w.z);
       this._addParticle(tail, new THREE.Vector3((Math.random() - 0.5) * 0.6, Math.random() * 0.4, (Math.random() - 0.5) * 0.6), Math.random() < 0.5 ? 0x4ade80 : 0xa78bfa, 0.7);
     }
+    if (w.curse && !w.cast && k >= 0.45) {
+      w.cast = true;
+      this._castCurse(w.curse);
+    }
     if (k >= 1) this._hideWitch();
+  }
+
+  _castCurse(type) {
+    this.curse = { type, left: CURSE_SECONDS };
+    this.lastCurseShown = CURSE_SECONDS;
+    this.cb.onCurse?.({ type, left: CURSE_SECONDS, started: true });
+  }
+
+  _endCurse() {
+    if (!this.curse) return;
+    this.curse = null;
+    this.cb.onCurse?.(null);
+  }
+
+  /** Ghosts move this much faster while the speed curse is on. */
+  _speedMul() {
+    return this.curse && this.curse.type === 'speed' ? CURSE_SPEED : 1;
   }
 
   _whackWitch(sx, sy) {
@@ -941,6 +1085,8 @@ export class GameScene {
     this.running = true;
     this.ghosts.forEach((g) => this._resetGhost(g));
     this.tension = 0; // every round starts as a calm night
+    this.curse = null;
+    this.cb.onCurse?.(null);
     this.lastReported = -1;
     this.streak = 0;
     this.boostLeft = 0;
@@ -1050,7 +1196,7 @@ export class GameScene {
       // The golden ghost arrives with lightning and thunder.
       if (g.golden) {
         this._triggerLightning(true);
-        this.nextLightning = Math.max(this.nextLightning, 9);
+        if (this._finaleR() === 0) this.nextLightning = Math.max(this.nextLightning, 9);
       }
     }
   }
@@ -1131,6 +1277,7 @@ export class GameScene {
 
   _endRound() {
     this.timeLeft = 0;
+    this._endCurse();
     this.cb.onTime?.(0);
     this.boostLeft = 0;
     this.streak = 0;
@@ -1257,7 +1404,7 @@ export class GameScene {
   // ---------------------------------------------------------------- update
   _updateGhost(g, dt, time) {
     const { rise, stay, sink } = g.dur;
-    g.t += dt;
+    g.t += dt * (g.kind === 'boss' ? 1 : this._speedMul());
     const sway = Math.sin(time * 3 + g.phase);
 
     switch (g.state) {
@@ -1419,10 +1566,25 @@ export class GameScene {
   }
 
   _triggerLightning(golden) {
+    // Never start a new flash while one is still going: strikes wait their turn (keeps flashing well under 3 per second).
+    if (this.flashT >= 0 && this.flashT < 0.45) {
+      if (golden) this.goldenPending = true;
+      else this.nextLightning = 0.5;
+      return;
+    }
     this.flashT = 0;
-    this.nextLightning = (14 + Math.random() * 16) * this._lightningFactor();
+    const r = this._finaleR();
+    // In the last seconds the strikes come faster and faster.
+    this.nextLightning =
+      r > 0 ? lerp(6, 1.3, r) * (0.7 + Math.random() * 0.6) : (14 + Math.random() * 16) * this._lightningFactor();
     // Thunder arrives a moment after the flash; the golden entrance is nearly instant.
-    this.cb.onLightning?.({ golden, delay: golden ? 0.12 : 0.4 + Math.random() * 0.9 });
+    const delay = golden ? 0.12 : lerp(0.4 + Math.random() * 0.9, 0.1 + Math.random() * 0.2, r);
+    this.cb.onLightning?.({ golden, delay, strength: golden ? 1 : 0.7 + 0.3 * r });
+  }
+
+  /** 0 until the last 15 seconds, then rises to 1 as the timer runs out. */
+  _finaleR() {
+    return this.running ? 1 - clamp01(this.timeLeft / FINALE_SECONDS) : 0;
   }
 
   /** 1 when calm, down to 0.3 at full tension: lightning gets more frequent as the round goes on. */
@@ -1438,7 +1600,9 @@ export class GameScene {
     const red = clamp01((t - 0.1) / 0.7); // starts reddening about a third in, fully blood-red by the last 10 s
 
     this.baseBg.copy(BG_CALM).lerp(BG_BLOOD, red);
-    this.scene.fog.density = lerp(FOG_LIGHT, FOG_THICK, t);
+    const fogTarget = this.curse && this.curse.type === 'fog' ? 1 : 0;
+    this.curseFogK += (fogTarget - this.curseFogK) * Math.min(1, dt * 4);
+    this.scene.fog.density = lerp(lerp(FOG_LIGHT, FOG_THICK, t), CURSE_FOG, this.curseFogK);
     this.moon.color.copy(MOONLIGHT_PALE).lerp(MOONLIGHT_RED, red);
     this.hemi.color.copy(HEMI_CALM).lerp(HEMI_RED, red);
     this.moonMesh.material.color.copy(DISC_PALE).lerp(DISC_RED, red);
@@ -1446,6 +1610,11 @@ export class GameScene {
 
     // A strike never waits longer than the current maximum gap.
     this.nextLightning = Math.min(this.nextLightning, 30 * this._lightningFactor());
+    if (this.goldenPending && (this.flashT < 0 || this.flashT >= 0.45)) {
+      this.goldenPending = false;
+      this._triggerLightning(true);
+    }
+    if (this._finaleR() > 0) this.nextLightning = Math.min(this.nextLightning, lerp(7, 1.8, this._finaleR()));
 
     if (Math.abs(t - this.lastReported) > 0.004 || (t === 0 && this.lastReported !== 0)) {
       this.lastReported = t;
@@ -1470,7 +1639,7 @@ export class GameScene {
       else flash = 0.9 * Math.exp(-(t - 0.2) * 5);
       if (t > 1.2) this.flashT = -1;
     }
-    flash *= this.flashScale;
+    flash *= this.flashScale * (1 + 0.4 * this._finaleR());
 
     // Gentle dimming and flicker of the moon.
     const calm = Math.sin(time * 0.6) * 0.12;
@@ -1531,6 +1700,15 @@ export class GameScene {
         this.curDiff = d;
         const elapsed = ROUND_SECONDS - this.timeLeft;
         this.nextWitch -= dt;
+        if (this.curse) {
+          this.curse.left -= dt;
+          const shown = Math.max(0, Math.ceil(this.curse.left));
+          if (this.curse.left <= 0) this._endCurse();
+          else if (shown !== this.lastCurseShown) {
+            this.lastCurseShown = shown;
+            this.cb.onCurse?.({ type: this.curse.type, left: shown });
+          }
+        }
         if (this.nextWitch <= 0 && !this.witch.active && this.timeLeft > 4) this._spawnWitch();
 
         if (this.boostLeft > 0) {
@@ -1548,7 +1726,7 @@ export class GameScene {
           }
         }
         if (!this.bossSpawned && this.timeLeft <= BOSS_WINDOW) this._spawnBoss();
-        this.spawnTimer -= dt;
+        this.spawnTimer -= dt * this._speedMul();
         if (this.spawnTimer <= 0) {
           this._spawnTarget(d, elapsed);
           // small jitter so the rhythm isn't predictable
@@ -1559,6 +1737,7 @@ export class GameScene {
 
     this.ghosts.forEach((g) => this._updateGhost(g, dt, time));
     this._updateWitch(dt, time);
+    this._updateHouse(dt, time);
     this._updatePower(dt, time);
     this._updateParticles(dt);
     this._updateGoo(dt);
