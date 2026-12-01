@@ -107,7 +107,7 @@ export class GameScene {
 
   _initScene() {
     const scene = new THREE.Scene();
-    const fogColor = 0x0e1224;
+    const fogColor = 0x0d0b1a;
     scene.background = new THREE.Color(fogColor);
     scene.fog = new THREE.FogExp2(fogColor, 0.034);
     this.scene = scene;
@@ -132,10 +132,10 @@ export class GameScene {
     scene.add(moon);
 
     // Fill so graves/ghosts stay readable in the dark.
-    scene.add(new THREE.HemisphereLight(0x5a6bb0, 0x1a1626, 0.9));
+    scene.add(new THREE.HemisphereLight(0x6b5fb0, 0x1a1626, 0.9));
 
     // A faint eerie green glow low in the scene for mood.
-    const eerie = new THREE.PointLight(0x58ffb0, 14, 14, 2);
+    const eerie = new THREE.PointLight(0x4ade80, 14, 14, 2);
     eerie.position.set(0, 2.2, 2);
     scene.add(eerie);
     this.eerie = eerie;
@@ -143,7 +143,7 @@ export class GameScene {
 
   _buildGround() {
     const geo = new THREE.PlaneGeometry(80, 80, 1, 1);
-    const mat = new THREE.MeshStandardMaterial({ color: 0x1f2a1f, roughness: 1 });
+    const mat = new THREE.MeshStandardMaterial({ color: 0x2a3140, roughness: 1 });
     const ground = new THREE.Mesh(geo, mat);
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
@@ -152,7 +152,7 @@ export class GameScene {
     // Darker dirt patch under the grave field.
     const patch = new THREE.Mesh(
       new THREE.CircleGeometry(8, 48),
-      new THREE.MeshStandardMaterial({ color: 0x2b2420, roughness: 1 })
+      new THREE.MeshStandardMaterial({ color: 0x232938, roughness: 1 })
     );
     patch.rotation.x = -Math.PI / 2;
     patch.position.y = 0.005;
@@ -205,8 +205,8 @@ export class GameScene {
 
   _buildGraves() {
     this.graves = [];
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x7a8096, roughness: 0.9 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x2b2420, roughness: 1 });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8a8d96, roughness: 0.9 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1d2230, roughness: 1 });
     const holeMat = new THREE.MeshBasicMaterial({ color: 0x03040a });
 
     const slab = new THREE.BoxGeometry(1.3, 1.1, 0.32);
@@ -216,6 +216,8 @@ export class GameScene {
     const base = new THREE.BoxGeometry(1.6, 0.22, 0.6);
     const moundGeo = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
     const holeGeo = new THREE.CircleGeometry(0.62, 28);
+    const ringGeo = new THREE.RingGeometry(0.62, 0.78, 32);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.35 });
 
     for (let row = 0; row < 3; row++) {
       for (let col = 0; col < 3; col++) {
@@ -276,6 +278,10 @@ export class GameScene {
         hole.rotation.x = -Math.PI / 2;
         hole.position.set(0, 0.012, 0.95);
         g.add(hole);
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(0, 0.014, 0.95);
+        g.add(ring);
 
         this.scene.add(g);
         this.graves.push({ index: i, x, z: z + 0.95, group: g });
@@ -285,7 +291,7 @@ export class GameScene {
 
   _buildScenery() {
     // A few dead trees and a rail fence give the scene depth without clutter.
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x2a2220, roughness: 1 });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x241d2e, roughness: 1 });
     const addTree = (x, z, s) => {
       const t = new THREE.Group();
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12 * s, 0.22 * s, 3.4 * s, 7), trunkMat);
@@ -311,7 +317,7 @@ export class GameScene {
     addTree(5.5, -12, 1.7);
 
     // Fence along the back
-    const fenceMat = new THREE.MeshStandardMaterial({ color: 0x1c1a24, roughness: 0.7, metalness: 0.4 });
+    const fenceMat = new THREE.MeshStandardMaterial({ color: 0x1a1824, roughness: 0.7, metalness: 0.4 });
     const post = new THREE.BoxGeometry(0.1, 1.1, 0.1);
     for (let x = -9; x <= 9; x += 1.0) {
       const p = new THREE.Mesh(post, fenceMat);
@@ -339,17 +345,17 @@ export class GameScene {
     // Each ghost gets its own materials so fading one doesn't affect the rest.
     const makeNormalMat = () =>
       new THREE.MeshStandardMaterial({
-        color: 0xe8f2ff,
-        emissive: 0x7fb0ff,
-        emissiveIntensity: 0.55,
+        color: 0xe0d4ff,
+        emissive: 0xa78bfa,
+        emissiveIntensity: 0.6,
         roughness: 0.6,
         transparent: true,
         opacity: NORMAL_OPACITY,
       });
     const makeGoldMat = () =>
       new THREE.MeshStandardMaterial({
-        color: 0xffd54a,
-        emissive: 0xffa800,
+        color: 0xfbbf24,
+        emissive: 0xf59e0b,
         emissiveIntensity: 0.9,
         roughness: 0.35,
         metalness: 0.5,
@@ -502,7 +508,7 @@ export class GameScene {
   }
 
   _burst(ghost) {
-    const color = ghost.golden ? 0xffd54a : 0xbfe0ff;
+    const color = ghost.golden ? 0xfbbf24 : 0xb4f5c8;
     const origin = ghost.root.position.clone();
     origin.y += 0.9;
     const count = ghost.golden ? 24 : 14;
