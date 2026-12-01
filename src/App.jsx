@@ -48,10 +48,6 @@ function saveScores(list) {
   }
 }
 
-// The mallet's head centre, in its own box, when it is at the impact pose.
-const MALLET_HEAD_X = 40;
-const MALLET_HEAD_Y = 115;
-
 /** A random jagged bolt from the top of the screen, in a 100x100 viewBox. */
 function makeBolt() {
   let x = 12 + Math.random() * 76;
@@ -84,8 +80,6 @@ export default function App() {
   const mountRef = useRef(null);
   const gameRef = useRef(null);
   const scoresRef = useRef(loadScores());
-  const malletRef = useRef(null);
-  const malletInnerRef = useRef(null);
 
   const [phase, setPhase] = useState('start'); // start | playing | over
   const [score, setScore] = useState(0);
@@ -234,49 +228,6 @@ export default function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [phase]);
-
-  // The mallet replaces the cursor over the game while a round is running.
-  const malletActive = phase === 'playing' && !paused;
-  useEffect(() => {
-    const stage = mountRef.current;
-    const el = malletRef.current;
-    const inner = malletInnerRef.current;
-    if (!stage || !el || !inner) return undefined;
-    stage.classList.toggle('no-cursor', malletActive);
-    el.style.opacity = '0';
-    if (!malletActive) return undefined;
-
-    let hideTimer;
-    const place = (e) => {
-      el.style.transform = `translate(${e.clientX - MALLET_HEAD_X}px, ${e.clientY - MALLET_HEAD_Y}px)`;
-      el.style.opacity = '1';
-      clearTimeout(hideTimer);
-    };
-    const onDown = (e) => {
-      place(e);
-      inner.classList.remove('swing');
-      void inner.offsetWidth; // restart the animation
-      inner.classList.add('swing');
-    };
-    const onUp = (e) => {
-      if (e.pointerType === 'touch') hideTimer = setTimeout(() => (el.style.opacity = '0'), 600);
-    };
-    const onLeave = () => {
-      el.style.opacity = '0';
-    };
-    stage.addEventListener('pointermove', place);
-    stage.addEventListener('pointerdown', onDown);
-    stage.addEventListener('pointerup', onUp);
-    stage.addEventListener('pointerleave', onLeave);
-    return () => {
-      clearTimeout(hideTimer);
-      stage.classList.remove('no-cursor');
-      stage.removeEventListener('pointermove', place);
-      stage.removeEventListener('pointerdown', onDown);
-      stage.removeEventListener('pointerup', onUp);
-      stage.removeEventListener('pointerleave', onLeave);
-    };
-  }, [malletActive]);
 
   const urgent = phase === 'playing' && time < 10;
 
@@ -434,29 +385,6 @@ export default function App() {
           </div>
         </div>
       )}
-
-      <div className="mallet" ref={malletRef} aria-hidden="true">
-        <svg className="mallet-inner" ref={malletInnerRef} viewBox="0 0 150 170" width="150" height="170">
-          <defs>
-            <radialGradient id="malletPumpkin" cx="38%" cy="32%" r="75%">
-              <stop offset="0" stopColor="#fdba74" />
-              <stop offset="1" stopColor="#ea580c" />
-            </radialGradient>
-          </defs>
-          <line x1="60" y1="100" x2="132" y2="22" stroke="#5a3719" strokeWidth="12" strokeLinecap="round" />
-          <line x1="60" y1="100" x2="132" y2="22" stroke="#8a5a30" strokeWidth="4" strokeLinecap="round" />
-          <line x1="114" y1="42" x2="134" y2="20" stroke="#1f120a" strokeWidth="13" strokeLinecap="round" />
-          <ellipse cx="40" cy="115" rx="40" ry="33" fill="url(#malletPumpkin)" stroke="#9a3412" strokeWidth="2" />
-          <path d="M40 82 C26 100 26 130 40 148" fill="none" stroke="#c2410c" strokeWidth="2" />
-          <path d="M40 82 C54 100 54 130 40 148" fill="none" stroke="#c2410c" strokeWidth="2" />
-          <path d="M22 88 C8 105 10 128 24 142" fill="none" stroke="#c2410c" strokeWidth="1.5" />
-          <path d="M58 88 C72 105 70 128 56 142" fill="none" stroke="#c2410c" strokeWidth="1.5" />
-          <path d="M36 84 Q38 72 50 70" fill="none" stroke="#3f5a1e" strokeWidth="7" strokeLinecap="round" />
-          <polygon points="21,106 35,106 28,93" fill="#ffd36a" stroke="#7c2d12" strokeWidth="2" />
-          <polygon points="45,106 59,106 52,93" fill="#ffd36a" stroke="#7c2d12" strokeWidth="2" />
-          <polygon points="18,119 27,126 33,118 40,127 47,118 53,126 62,119 57,135 40,141 23,135" fill="#ffd36a" stroke="#7c2d12" strokeWidth="2" />
-        </svg>
-      </div>
     </div>
   );
 }

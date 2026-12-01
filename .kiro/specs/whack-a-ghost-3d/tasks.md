@@ -80,56 +80,50 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
   - [x] 10.5 Boss: last 10 s, 3 whacks, +15, big with red glow, sinks away at the end, hearts on screen
     - _Requirements: 23.1, 23.2, 23.3, 23.4, 23.5, 23.6_
 
-- [x] 11. Mallet
-  - [x] 11.1 SVG jack-o'-lantern mallet following the pointer, hidden default cursor during play
-    - _Requirements: 24.1, 24.4_
-  - [x] 11.2 Swing animation on click or tap, touch fade-out
-    - _Requirements: 24.2, 24.3_
-
-- [x] 12. Sound
-  - [x] 12.1 Loud pop on ghost pop-up, soft "Boo!" on white whack, long echoing "Boooo!" on golden pop-up
+- [x] 11. Sound
+  - [x] 11.1 Loud pop on ghost pop-up, soft "Boo!" on white whack, long echoing "Boooo!" on golden pop-up
     - _Requirements: 11.1, 11.2, 11.3_
-  - [x] 12.2 Bat buzz, witch scream-laugh and shriek
+  - [x] 11.2 Bat buzz, witch scream-laugh and shriek
     - _Requirements: 11.4, 11.5_
-  - [x] 12.3 Combo chime, pumpkin sparkle, boss growl, hit and fanfare, game-over jingle
+  - [x] 11.3 Combo chime, pumpkin sparkle, boss growl, hit and fanfare, game-over jingle
     - _Requirements: 11.6, 11.7, 11.8, 11.9_
-  - [x] 12.4 Mute button covering all sound, saved preference
+  - [x] 11.4 Mute button covering all sound, saved preference
     - _Requirements: 11.10, 11.11_
-  - [x] 12.5 Ambient loop (wind, thunder, music box) behind the same mute
+  - [x] 11.5 Ambient loop (wind, thunder, music box) behind the same mute
     - _Requirements: 13.1, 13.2, 13.3_
 
-- [x] 13. Atmosphere
-  - [x] 13.1 Flickering moonlight, random lightning with bolt overlay and thunder
+- [x] 12. Atmosphere
+  - [x] 12.1 Flickering moonlight, random lightning with bolt overlay and thunder
     - _Requirements: 14.1, 14.2, 14.3, 14.4_
-  - [x] 13.2 Jack-o'-lanterns and dead trees
+  - [x] 12.2 Jack-o'-lanterns and dead trees
     - _Requirements: 15.1, 15.2_
-  - [x] 13.3 Glowing ghost eyes and ectoplasm trail
+  - [x] 12.3 Glowing ghost eyes and ectoplasm trail
     - _Requirements: 16.1, 16.2_
-  - [x] 13.4 Creepster font
+  - [x] 12.4 Creepster font
     - _Requirements: 17.1_
-  - [x] 13.5 Golden ghost lightning entrance
+  - [x] 12.5 Golden ghost lightning entrance
     - _Requirements: 18.1_
-  - [x] 13.6 Gravestone epitaphs
+  - [x] 12.6 Gravestone epitaphs
     - _Requirements: 19.1, 19.2_
 
-- [x] 14. Logic checks
+- [x] 13. Logic checks
   - Node simulation of full rounds with a mock renderer: pace, caps, bats, follow-up bats, witch, pumpkin, boss, combo and multiplier rules
   - _Requirements: 2, 10, 20, 21, 22, 23_
 
-- [ ] 15. Manual verification in a browser
-  - [ ] 15.1 Check scene readability and framing on desktop and on a phone (portrait and landscape)
+- [ ] 14. Manual verification in a browser
+  - [ ] 14.1 Check scene readability and framing on desktop and on a phone (portrait and landscape)
     - _Requirements: 1.3, 1.5_
-  - [ ] 15.2 Play full rounds: pace feels fair at 1.2 s to 0.8 s, caps, bats and follow-up bats, combo, pumpkin, boss, witch
+  - [ ] 14.2 Play full rounds: pace feels fair at 1.2 s to 0.8 s, caps, bats and follow-up bats, combo, pumpkin, boss, witch
     - _Requirements: 2, 10, 20, 21, 22, 23_
-  - [ ] 15.3 Listen to every sound and the ambience at different volumes, test mute
+  - [ ] 14.3 Listen to every sound and the ambience at different volumes, test mute
     - _Requirements: 11, 13_
-  - [ ] 15.4 Check the mallet (mouse and touch), pause and resume, and lightning
-    - _Requirements: 12, 14, 24_
-  - [ ] 15.5 Confirm top scores persist across a reload
+  - [ ] 14.4 Check pause and resume, and lightning
+    - _Requirements: 12, 14_
+  - [ ] 14.5 Confirm top scores persist across a reload
     - _Requirements: 7_
 
-- [ ] 16. Publish
-  - [ ] 16.1 Merge the pull request to `main`
-  - [ ] 16.2 Set repository Settings > Pages > Source to "GitHub Actions"
-  - [ ] 16.3 Confirm the deploy workflow succeeds and the site loads at `https://leelatotapally.github.io/whack-a-ghost-3d/`
+- [ ] 15. Publish
+  - [ ] 15.1 Merge the pull request to `main`
+  - [ ] 15.2 Set repository Settings > Pages > Source to "GitHub Actions"
+  - [ ] 15.3 Confirm the deploy workflow succeeds and the site loads at `https://leelatotapally.github.io/whack-a-ghost-3d/`
     - _Requirements: 9.4_

@@ -4,7 +4,7 @@
 
 The game is split into two layers:
 
-- **React UI** (`src/App.jsx`, `src/styles.css`): start screen with top scores, HUD (score, timer, best), status chips (combo, power-up, boss), floating score pops, the mallet, game-over screen, pause overlay, mute button, lightning bolt overlay, WebGL error message. React owns the phase (`start | playing | over`) and displays values it receives from the engine.
+- **React UI** (`src/App.jsx`, `src/styles.css`): start screen with top scores, HUD (score, timer, best), status chips (combo, power-up, boss), floating score pops, game-over screen, pause overlay, mute button, lightning bolt overlay, WebGL error message. React owns the phase (`start | playing | over`) and displays values it receives from the engine.
 - **Three.js engine** (`src/GameScene.js`): the `GameScene` class owns the renderer, scene, game loop, spawning, input, scoring and timer. It runs imperatively and talks to React through callbacks.
 
 Keeping per-frame logic out of React avoids re-rendering the UI 60 times a second. React state updates only on score changes, whole-second timer changes, combo changes and whacks. Sound is played by React from the callbacks.
@@ -24,7 +24,7 @@ App.jsx  --- new GameScene(container, callbacks) ---> GameScene
 | File | Responsibility |
 | --- | --- |
 | `index.html`, `src/main.jsx` | Vite entry, mounts `<App />`, imports the bundled Creepster font |
-| `src/App.jsx` | Phases, HUD, chips, overlays, mallet, top scores, sound wiring |
+| `src/App.jsx` | Phases, HUD, chips, overlays, top scores, sound wiring |
 | `src/GameScene.js` | 3D scene, game loop, spawn logic, raycast input, scoring, effects, pause |
 | `src/audio.js` | WebAudio sound effects, ambience (wind, thunder, music box) and mute state |
 | `src/styles.css` | Palette variables, HUD, panels, buttons, animations |
@@ -115,10 +115,9 @@ The up-time is split 25% rising, 50% fully visible and 25% sinking. Each spawn g
 
 **Combo:** `streak` goes up on each white or golden ghost whack and the multiplier is evaluated after the increment, so the third whack is already doubled and fires `onCombo({activated})` once. It resets to 0 on a bat hit or any click that hits nothing (including a missed witch), and at the start and end of a round. Pumpkin, witch and boss whacks do not change it.
 
-## Input and the mallet
+## Input
 
-- A `pointerdown` listener on the canvas converts the event to normalized device coordinates and raycasts against the hit areas of live slots and the witch. The nearest hit is whacked, otherwise the combo breaks. Input is ignored when the round is not running or is paused. The canvas uses `touch-action: none`.
-- The mallet is an inline SVG element in `App.jsx` positioned with a `transform` set directly from `pointermove` (no React re-render). Its jack-o'-lantern head center is the pointer position in the impact pose. At rest it is rotated 32 degrees about its grip (raised). On `pointerdown` the `swing` class is re-applied (reflow trick) to run a 0.26 s keyframe animation that brings it to 0 degrees (impact) and back. While a round runs unpaused, the stage gets `no-cursor` (cursor hidden). On touch the mallet fades out 0.6 s after the finger lifts. It hides on `pointerleave` and outside a running round.
+A `pointerdown` listener on the canvas converts the event to normalized device coordinates and raycasts against the hit areas of live slots and the witch. The nearest hit is whacked, otherwise the combo breaks. Input is ignored when the round is not running or is paused. The canvas uses `touch-action: none`. The normal cursor is used everywhere.
 
 ## React UI
 
@@ -175,6 +174,6 @@ All sounds are synthesized with oscillators, noise and gain envelopes, and go th
 
 ## Risks and notes
 
-- **Not yet verified visually or by ear:** the scene, sounds and mallet have not been checked in a real browser. The rules (pace, caps, bats, combo, pumpkin, boss, witch, scoring) were checked with a Node simulation that runs the real game loop with a mock renderer.
+- **Not yet verified visually or by ear:** the scene and sounds have not been checked in a real browser. The rules (pace, caps, bats, combo, pumpkin, boss, witch, scoring) were checked with a Node simulation that runs the real game loop with a mock renderer.
 - **Pace:** with ghosts up for 0.8 to 1.2 s, tap targets on small phones may feel tight. Tune `difficulty()` if needed.
 - **Performance on low-end phones:** pixel ratio is capped at 2, shadow map is 1024, geometries are shared. If frame rate suffers, disable shadows first.
