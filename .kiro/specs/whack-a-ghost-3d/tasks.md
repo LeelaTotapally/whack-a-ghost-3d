@@ -154,7 +154,7 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
   - [ ] 14.6 Check the haunted house is visible and the window and figure look right on desktop and phone (landscape and portrait), and listen for the whispers and creaks under the music
     - _Requirements: 25, 26_
   - [ ] 14.7 Play to the end and check the last 15 seconds feel like a building storm, and whack witches until you have seen all three curses (fog, faster ghosts, darkness), read the message, and check the game stays playable in the dark
-    - _Requirements: 27, 28_
+    - _Requirements: 27, 20_
   - [ ] 14.8 Confirm top scores persist across a reload
     - _Requirements: 7_
   - [ ] 14.9 Whack each powered ghost: check the purple one splits into two nearby ghosts, the red one clears the board with a bang, and the blue one freezes the timer and ghosts for 3 s; check each sound is clearly different and the three ghosts are easy to tell apart
