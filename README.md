@@ -15,4 +15,4 @@ Install with `npm install`, then use `npm run dev` for development, `npm run bui
 
 `.github/workflows/deploy.yml` builds the game and publishes `dist/` to GitHub Pages on every push to `main`.
 One-time setup: in the repo go to Settings > Pages and set Source to "GitHub Actions".
-The Vite `base` is `./`, so the build also works on any static host.
+The Vite `base` is `/whack-a-ghost-3d/`, matching the GitHub Pages URL. Change it in `vite.config.js` if you host the build somewhere else.
