@@ -21,6 +21,7 @@ import {
   playThunder,
   startAmbience,
   stopAmbience,
+  setAmbienceTension,
 } from './audio.js';
 
 const SCORES_KEY = 'whack-a-ghost-3d:scores';
@@ -79,6 +80,7 @@ function makeBolt() {
 
 export default function App() {
   const mountRef = useRef(null);
+  const appRef = useRef(null);
   const gameRef = useRef(null);
   const scoresRef = useRef(loadScores());
 
@@ -115,6 +117,14 @@ export default function App() {
           if (activated) playComboChime();
         },
         onBoost: ({ left }) => setBoost(left),
+        onAtmosphere: ({ tension, red }) => {
+          setAmbienceTension(tension);
+          const el = appRef.current;
+          if (el) {
+            el.style.setProperty('--tension', tension.toFixed(3));
+            el.style.setProperty('--red', red.toFixed(3));
+          }
+        },
         onBoss: setBoss,
         onSpawn: ({ kind }) => {
           if (kind === 'ghost') playPop();
@@ -238,8 +248,15 @@ export default function App() {
   const urgent = phase === 'playing' && time < 10;
 
   return (
-    <div className="app">
+    <div className="app" ref={appRef}>
       <div className="stage" ref={mountRef} />
+
+      {/* The camera looks down at the graves, so the moon is drawn on screen: pale, then blood-red. */}
+      <div className="moon" aria-hidden="true">
+        <div className="moon-disc pale" />
+        <div className="moon-disc blood" />
+      </div>
+      <div className="vignette" aria-hidden="true" />
 
       {bolt && (
         <div className="bolt-layer" aria-hidden="true" key={bolt.id}>

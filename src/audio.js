@@ -379,13 +379,17 @@ const MELODY = [
   [69, 3],
   [0, 3],
 ];
-const BEAT = 0.46;
+const BEAT_CALM = 0.64; // slow, calm music at the start of the round
+const BEAT_TENSE = 0.27; // fast, tense music at the climax
+const lerp = (a, b, t) => a + (b - a) * t;
+let ambTension = 0; // 0 calm .. 1 climax, set by the game
 
-function musicBoxNote(midi, when) {
-  const f = 440 * Math.pow(2, (midi - 69) / 12) * Math.pow(2, (Math.random() - 0.5) * 0.02); // slightly out of tune
+function musicBoxNote(midi, when, vol = 1) {
+  const detune = 0.02 + 0.04 * ambTension; // more out of tune as it gets tense
+  const f = 440 * Math.pow(2, (midi - 69) / 12) * Math.pow(2, (Math.random() - 0.5) * detune);
   [
-    { mult: 1, gain: 0.07, dur: 1.4 },
-    { mult: 4, gain: 0.025, dur: 0.5 },
+    { mult: 1, gain: 0.07 * vol, dur: lerp(1.4, 0.8, ambTension) },
+    { mult: 4, gain: 0.025 * vol, dur: 0.5 },
   ].forEach(({ mult, gain, dur }) => {
     const osc = ctx.createOscillator();
     const amp = ctx.createGain();
@@ -409,6 +413,27 @@ export function startAmbience() {
   bus.gain.linearRampToValueAtTime(0.9, ctx.currentTime + 4); // fade in
   bus.connect(master);
   ambience = { bus, nodes: [], timers: [] };
+
+  // Wind and the tension drone each get their own level control.
+  const windBus = ctx.createGain();
+  windBus.connect(bus);
+  ambience.windBus = windBus;
+  const droneGain = ctx.createGain();
+  droneGain.gain.value = 0;
+  droneGain.connect(bus);
+  ambience.droneGain = droneGain;
+  const droneLp = ctx.createBiquadFilter();
+  droneLp.type = 'lowpass';
+  droneLp.frequency.value = 220;
+  droneLp.connect(droneGain);
+  [[55, 'sine'], [82.4, 'sawtooth'], [58, 'sine']].forEach(([f, type]) => {
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.value = f; // 55 and 58 Hz beat against each other: an uneasy throb
+    o.connect(droneLp);
+    o.start();
+    ambience.nodes.push(o);
+  });
 
   // --- Wind: looping noise through a slowly sweeping band-pass, plus a thin howl.
   const addWind = ({ freq, q, level, sweep, sweepRate, gustRate }) => {
@@ -438,7 +463,7 @@ export function startAmbience() {
 
     src.connect(bp);
     bp.connect(amp);
-    amp.connect(bus);
+    amp.connect(windBus);
     [src, sweepLfo, gustLfo].forEach((n) => n.start());
     ambience.nodes.push(src, sweepLfo, gustLfo);
   };
@@ -447,10 +472,11 @@ export function startAmbience() {
 
   // --- Distant thunder every so often.
   const scheduleRumble = () => {
+    const gap = (14000 + Math.random() * 16000) * (1 - 0.6 * Math.min(1, Math.max(0, (ambTension - 0.3) / 0.5)));
     const id = setTimeout(() => {
-      playThunder(0.28 + Math.random() * 0.15);
+      playThunder(0.28 + Math.random() * 0.15 + 0.12 * ambTension);
       scheduleRumble();
-    }, 14000 + Math.random() * 16000);
+    }, gap);
     ambience.timers.push(id);
   };
   scheduleRumble();
@@ -463,13 +489,27 @@ export function startAmbience() {
     if (next < ctx.currentTime) next = ctx.currentTime + 0.05; // tab was throttled; resync
     while (next < ctx.currentTime + 1.5) {
       const [midi, beats] = MELODY[idx];
-      if (midi) musicBoxNote(midi, next);
-      next += beats * BEAT;
+      if (midi) {
+        musicBoxNote(midi, next, 1 + 0.4 * ambTension);
+        // a clashing tritone above creeps in as the tension grows
+        if (ambTension > 0.5 && Math.random() < (ambTension - 0.5) * 1.2) musicBoxNote(midi + 6, next, 0.5);
+      }
+      next += beats * lerp(BEAT_CALM, BEAT_TENSE, ambTension);
       idx = (idx + 1) % MELODY.length;
     }
   };
   tick();
   ambience.timers.push(setInterval(tick, 300));
+  setAmbienceTension(ambTension);
+}
+
+/** 0 = calm, 1 = climax: speeds up the music, adds a drone and clashing notes, makes the wind and thunder stronger. */
+export function setAmbienceTension(t) {
+  ambTension = t;
+  if (!ambience || !ctx) return;
+  const now = ctx.currentTime;
+  ambience.windBus.gain.setTargetAtTime(1 + 0.9 * t, now, 0.6);
+  ambience.droneGain.gain.setTargetAtTime(0.07 * Math.min(1, Math.max(0, (t - 0.3) / 0.7)), now, 0.8);
 }
 
 export function stopAmbience() {

@@ -60,6 +60,30 @@ function difficulty(p) {
   };
 }
 
+/**
+ * How scary the graveyard is, 0 (calm night) to 1 (climax), for round progress p in [0,1].
+ * Calm at first, building from about a third of the way in, strong by the last 10 seconds.
+ */
+const FINAL_PHASE_P = (ROUND_SECONDS - 10) / ROUND_SECONDS;
+export function tensionAt(p) {
+  if (p < 0.3) return lerp(0, 0.1, p / 0.3);
+  if (p < FINAL_PHASE_P) return lerp(0.1, 0.8, (p - 0.3) / (FINAL_PHASE_P - 0.3));
+  return lerp(0.8, 1, (p - FINAL_PHASE_P) / (1 - FINAL_PHASE_P));
+}
+
+const BG_CALM = new THREE.Color(0x0d0b1a);
+const BG_BLOOD = new THREE.Color(0x230710);
+const MOONLIGHT_PALE = new THREE.Color(0x9db8ff);
+const MOONLIGHT_RED = new THREE.Color(0xff4a3a);
+const HEMI_CALM = new THREE.Color(0x6b5fb0);
+const HEMI_RED = new THREE.Color(0x9a2a3c);
+const DISC_PALE = new THREE.Color(0xf4f1d8);
+const DISC_RED = new THREE.Color(0xc4121c);
+const GLOW_PALE = new THREE.Color(0xbcd0ff);
+const GLOW_RED = new THREE.Color(0xff2a2a);
+const FOG_LIGHT = 0.022;
+const FOG_THICK = 0.056;
+
 // ---------------------------------------------------------------------------
 // Ghost geometry (shared)
 // ---------------------------------------------------------------------------
@@ -278,7 +302,8 @@ export class GameScene {
    *   onWhack({kind, points, x, y, golden}), onEnd(finalScore), onPause(paused),
    *   onLightning({golden, delay}) where delay is seconds until the thunder is heard,
    *   onSpawn({kind}) for ghost/golden/boss/pumpkin/witch, onCombo({streak, active, activated, broke}),
-   *   onBoost({left}) seconds of double points left, onBoss({hp, max}) or null
+   *   onBoost({left}) seconds of double points left, onBoss({hp, max}) or null,
+   *   onAtmosphere({tension, red}) as the graveyard gets scarier
    */
   constructor(container, cb = {}) {
     this.container = container;
@@ -303,6 +328,8 @@ export class GameScene {
     this.bossSpawned = false;
     this.nextPumpkin = 18;
     this.sparkT = 0;
+    this.tension = 0;
+    this.lastReported = -1;
     this.goo = [];
     this.glowTex = makeGlowTexture();
 
@@ -414,6 +441,7 @@ export class GameScene {
     );
     moonMesh.position.set(-16, 17, -38);
     this.scene.add(moonMesh);
+    this.moonMesh = moonMesh;
 
     const glow = new THREE.Mesh(
       new THREE.SphereGeometry(3.6, 32, 32),
@@ -427,6 +455,7 @@ export class GameScene {
     );
     glow.position.copy(moonMesh.position);
     this.scene.add(glow);
+    this.moonGlow = glow;
 
     // Stars
     const n = 350;
@@ -911,6 +940,8 @@ export class GameScene {
     this.setPaused(false);
     this.running = true;
     this.ghosts.forEach((g) => this._resetGhost(g));
+    this.tension = 0; // every round starts as a calm night
+    this.lastReported = -1;
     this.streak = 0;
     this.boostLeft = 0;
     this.lastBoostShown = 0;
@@ -1389,13 +1420,43 @@ export class GameScene {
 
   _triggerLightning(golden) {
     this.flashT = 0;
-    this.nextLightning = 14 + Math.random() * 16;
+    this.nextLightning = (14 + Math.random() * 16) * this._lightningFactor();
     // Thunder arrives a moment after the flash; the golden entrance is nearly instant.
     this.cb.onLightning?.({ golden, delay: golden ? 0.12 : 0.4 + Math.random() * 0.9 });
   }
 
+  /** 1 when calm, down to 0.3 at full tension: lightning gets more frequent as the round goes on. */
+  _lightningFactor() {
+    return 1 - 0.7 * clamp01((this.tension - 0.3) / 0.5);
+  }
+
+  /** The graveyard gets scarier as the round goes on: fog, moon, lights and lightning rate. */
+  _updateTension(dt) {
+    const target = this.running ? tensionAt(clamp01((ROUND_SECONDS - this.timeLeft) / ROUND_SECONDS)) : this.tension;
+    this.tension += (target - this.tension) * Math.min(1, dt * 3);
+    const t = this.tension;
+    const red = clamp01((t - 0.1) / 0.7); // starts reddening about a third in, fully blood-red by the last 10 s
+
+    this.baseBg.copy(BG_CALM).lerp(BG_BLOOD, red);
+    this.scene.fog.density = lerp(FOG_LIGHT, FOG_THICK, t);
+    this.moon.color.copy(MOONLIGHT_PALE).lerp(MOONLIGHT_RED, red);
+    this.hemi.color.copy(HEMI_CALM).lerp(HEMI_RED, red);
+    this.moonMesh.material.color.copy(DISC_PALE).lerp(DISC_RED, red);
+    this.moonGlow.material.color.copy(GLOW_PALE).lerp(GLOW_RED, red);
+
+    // A strike never waits longer than the current maximum gap.
+    this.nextLightning = Math.min(this.nextLightning, 30 * this._lightningFactor());
+
+    if (Math.abs(t - this.lastReported) > 0.004 || (t === 0 && this.lastReported !== 0)) {
+      this.lastReported = t;
+      this.cb.onAtmosphere?.({ tension: t, red });
+    }
+    return red;
+  }
+
   /** Moonlight flicker, pumpkin flicker and lightning flashes. */
   _updateAtmosphere(dt, time) {
+    const red = this._updateTension(dt);
     // Lightning timing and flash curve (two quick pulses, then a decay).
     this.nextLightning -= dt;
     if (this.nextLightning <= 0) this._triggerLightning(false);
@@ -1415,7 +1476,7 @@ export class GameScene {
     const calm = Math.sin(time * 0.6) * 0.12;
     const flick = Math.sin(time * 11.3) * Math.sin(time * 4.1) * 0.1;
     const dip = Math.pow(Math.max(0, Math.sin(time * 0.37 + 1.3)), 18) * 0.45; // rare, slow dim
-    this.moon.intensity = 1.9 + calm + flick - dip * 0.8 + flash * 6;
+    this.moon.intensity = (1.9 + calm + flick - dip * 0.8) * (1 - 0.12 * red) + flash * 6;
     this.hemi.intensity = 0.8 + calm * 0.3 + flash * 2.2;
     this.eerie.intensity = 12 + Math.sin(time * 2.3) * 2 + Math.sin(time * 7.1);
 
