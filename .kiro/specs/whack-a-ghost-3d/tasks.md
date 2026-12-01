@@ -105,9 +105,13 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
     - _Requirements: 18.1_
   - [x] 12.6 Gravestone epitaphs
     - _Requirements: 19.1, 19.2_
+  - [x] 12.7 Escalating atmosphere: tension curve, thicker fog, moon pale to blood-red (on-screen disc and tinted lights), red vignette, more frequent lightning
+    - _Requirements: 24.1, 24.2, 24.3, 24.4, 24.5, 24.7, 24.8_
+  - [x] 12.8 Escalating music: tempo from slow to fast, louder wind, more thunder, drone and clashing notes
+    - _Requirements: 24.2, 24.3, 24.6_
 
 - [x] 13. Logic checks
-  - Node simulation of full rounds with a mock renderer: pace, caps, bats, follow-up bats, witch, pumpkin, boss, combo and multiplier rules
+  - Node simulation of full rounds with a mock renderer: pace, caps, bats, follow-up bats, witch, pumpkin, boss, combo and multiplier rules, and the atmosphere curve (fog, moon colour, lightning rate)
   - _Requirements: 2, 10, 20, 21, 22, 23_
 
 - [ ] 14. Manual verification in a browser
@@ -119,7 +123,9 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
     - _Requirements: 11, 13_
   - [ ] 14.4 Check pause and resume, and lightning
     - _Requirements: 12, 14_
-  - [ ] 14.5 Confirm top scores persist across a reload
+  - [ ] 14.5 Play a whole round and check the atmosphere escalates smoothly (calm start, red moon and thick fog by the last 10 s, faster music, more lightning) and the scene stays readable
+    - _Requirements: 24_
+  - [ ] 14.6 Confirm top scores persist across a reload
     - _Requirements: 7_
 
 - [ ] 15. Publish
