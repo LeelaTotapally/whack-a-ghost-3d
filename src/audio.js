@@ -77,6 +77,7 @@ function tone({
   filter,
   filterType = 'lowpass',
   q = 1,
+  out,
 }) {
   if (!ctx || muted) return;
   const t0 = ctx.currentTime + start;
@@ -110,7 +111,7 @@ function tone({
     node = f;
   }
   node.connect(amp);
-  amp.connect(master);
+  amp.connect(out || master);
   osc.start(t0);
   osc.stop(t0 + dur + 0.05);
 }
@@ -205,32 +206,61 @@ export function playGoldHit() {
   tone({ type: 'sine', from: 1976, to: 2637, start: 0.05, dur: 0.22, gain: 0.12 });
 }
 
-/** Weird scream-laugh when the witch flies across. */
+let witchBus = null;
+
+/**
+ * Shrieky cackle that runs for the whole witch flight (about 2.3 s): a string of
+ * wobbling "hee" notes with a shrieking swell every few notes and a long shriek at the end.
+ */
 export function playWitchLaugh() {
-  tone({ type: 'sawtooth', from: 500, to: 1500, dur: 1.0, gain: 0.09, attack: 0.05, vibrato: { rate: 20, depth: 110 }, filter: 3500 });
-  for (let i = 0; i < 8; i++) {
-    const base = 520 + i * 46;
+  if (!ctx || muted) return;
+  stopWitchLaugh();
+  witchBus = ctx.createGain();
+  witchBus.connect(master);
+  const out = witchBus;
+  const step = 0.13;
+  const n = 17;
+  for (let i = 0; i < n; i++) {
+    const base = 720 + 330 * Math.sin(i * 0.9) + (i / n) * 260;
     tone({
       type: 'sawtooth',
-      from: base * 1.2,
-      to: base * 0.8,
-      start: i * 0.115,
-      dur: i === 7 ? 0.32 : 0.1,
+      from: base * 1.25,
+      to: base * 0.7,
+      start: i * step,
+      dur: 0.1,
       gain: 0.15,
-      attack: 0.012,
-      vibrato: { rate: 34, depth: 60 },
-      filter: 1200,
+      attack: 0.01,
+      vibrato: { rate: 38, depth: 70 },
+      filter: 1500,
       filterType: 'bandpass',
-      q: 2.5,
+      q: 3,
+      out,
     });
+    if (i % 4 === 0) {
+      tone({ type: 'sawtooth', from: 900, to: 2300, start: i * step, dur: 0.38, gain: 0.07, attack: 0.03, vibrato: { rate: 22, depth: 140 }, filter: 4500, out });
+    }
   }
+  tone({ type: 'sawtooth', from: 1500, to: 3200, start: 1.9, dur: 0.4, gain: 0.1, attack: 0.04, vibrato: { rate: 26, depth: 180 }, filter: 6000, out });
 }
 
-/** High-pitched shriek when the witch is whacked. */
-export function playWitchShriek() {
-  tone({ type: 'sawtooth', from: 2000, to: 3700, dur: 0.55, gain: 0.22, attack: 0.015, vibrato: { rate: 18, depth: 150 }, filter: 6500 });
-  tone({ type: 'sine', from: 4000, to: 5300, dur: 0.5, gain: 0.06, attack: 0.02, vibrato: { rate: 20, depth: 200 } });
-  noiseBurst({ dur: 0.45, gain: 0.07, freq: 5500, q: 1.2, attack: 0.02 });
+/** Cuts the witch's laugh short (she was whacked, the game paused or the round ended). */
+export function stopWitchLaugh() {
+  if (!witchBus || !ctx) return;
+  const bus = witchBus;
+  witchBus = null;
+  bus.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+  setTimeout(() => bus.disconnect(), 400);
+}
+
+/** A high-pitched "Aaaah!" scream when the witch is whacked: a sung "ah" that jumps up, then wails down. */
+export function playWitchScream() {
+  const ah = [[800, 6], [1250, 6], [2600, 8]];
+  voice({ from: 900, to: 2000, dur: 0.22, gain: 0.3, attack: 0.012, formants: ah, vibrato: { rate: 9, depth: 40 } });
+  voice({ from: 2000, to: 760, start: 0.2, dur: 0.75, gain: 0.3, attack: 0.02, formants: ah, vibrato: { rate: 11, depth: 70 } });
+  // a piercing layer on top and a rasp so it sounds like a scream, not a tone
+  tone({ type: 'sawtooth', from: 2300, to: 3600, dur: 0.22, gain: 0.08, attack: 0.01, vibrato: { rate: 16, depth: 160 }, filter: 6500 });
+  tone({ type: 'sawtooth', from: 3600, to: 1500, start: 0.2, dur: 0.7, gain: 0.07, attack: 0.02, vibrato: { rate: 18, depth: 140 }, filter: 6500 });
+  noiseBurst({ dur: 0.9, gain: 0.09, freq: 3200, q: 0.9, attack: 0.02 });
 }
 
 /** Rising chime when the double-points combo activates. */

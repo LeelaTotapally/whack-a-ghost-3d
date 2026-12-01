@@ -9,7 +9,8 @@ import {
   playBooooo,
   playGoldHit,
   playWitchLaugh,
-  playWitchShriek,
+  stopWitchLaugh,
+  playWitchScream,
   playComboChime,
   playSparkle,
   playBossGrowl,
@@ -105,7 +106,10 @@ export default function App() {
       game = new GameScene(mountRef.current, {
         onScore: setScore,
         onTime: setTime,
-        onPause: setPaused,
+        onPause: (v) => {
+          if (v) stopWitchLaugh();
+          setPaused(v);
+        },
         onCombo: ({ streak, active, activated }) => {
           setCombo({ streak, active });
           if (activated) playComboChime();
@@ -147,7 +151,8 @@ export default function App() {
             text = '\u00D72 POINTS!';
             cls = 'gold';
           } else if (kind === 'witch') {
-            playWitchShriek();
+            stopWitchLaugh();
+            playWitchScream();
             text = `+${points}`;
             cls = 'witch';
           } else if (kind === 'boss') {
@@ -166,6 +171,7 @@ export default function App() {
           setTimeout(() => setPops((p) => p.filter((q) => q.id !== id)), 800);
         },
         onEnd: (finalScore) => {
+          stopWitchLaugh();
           playGameOver();
           setPaused(false);
           const prev = scoresRef.current;
