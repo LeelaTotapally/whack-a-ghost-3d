@@ -11,15 +11,14 @@ const NORMAL_OPACITY = 0.93;
 const GOLD_OPACITY = 0.97;
 const EYE_HALO_OPACITY = 0.4;
 
-// Warm-up: for the first seconds only one ghost is up and no bats appear.
+// Warm-up: for the first seconds only one ghost is up and no witches appear.
 export const WARMUP_SECONDS = 5;
 const MAX_GHOSTS_WARMUP = 1;
 const MAX_GHOSTS = 2;
-const MAX_BATS = 1;
-const BAT_CHANCE = 0.3; // chance that a spawn is a bat (after warm-up)
-const BAT_PENALTY = 2;
-const MAX_BATS_REVENGE = 2; // a bat that follows a missed ghost may bring the total to 2
-const REVENGE_BAT_CHANCE = 0.3; // chance of a bat after a ghost sinks unwhacked
+const MAX_WITCHES = 1;
+const WITCH_CHANCE = 0.3; // chance that a spawn is a witch (after warm-up)
+const MAX_WITCHES_REVENGE = 2; // a witch that follows a missed ghost may bring the total to 2
+const REVENGE_WITCH_CHANCE = 0.3; // chance of a witch after a ghost sinks unwhacked
 
 const COMBO_THRESHOLD = 3; // consecutive ghost whacks that activate double points
 const POWER_SECONDS = 10; // how long the power-up pumpkin doubles points
@@ -28,20 +27,16 @@ const PUMPKIN_GAP = [20, 32]; // seconds between power-up pumpkins
 
 const FINALE_SECONDS = 15; // in the last N seconds the storm keeps building
 
-const CURSE_CHANCE = 0.4; // chance that a witch flight casts a curse
+const CURSE_TYPES = ['fog', 'speed', 'dark'];
 const CURSE_SECONDS = 5;
 const CURSE_SPEED = 1.6; // how much faster ghosts move under the speed curse
 const CURSE_FOG = 0.075; // fog density under the fog curse
+const CURSE_DARK_LIGHT = 0.12; // how much light is left under the darkness curse
 
 const BOSS_WINDOW = 10; // the boss appears in the last N seconds
 const BOSS_HITS = 3;
 const BOSS_POINTS = 15;
 const BOSS_SCALE = 2.1;
-
-const WITCH_POINTS = 10;
-const WITCH_FLIGHT = 2.3; // seconds to cross the scene
-const WITCH_FIRST = [12, 22]; // seconds into the round for the first flight
-const WITCH_GAP = [16, 28]; // seconds between flights
 
 const GRID_SPACING = 3.1;
 const HIDDEN_Y = -1.9; // fully below ground
@@ -250,56 +245,49 @@ function buildPumpkin(glowTex) {
   return { group, light, halo };
 }
 
-function buildBat() {
+/** A witch popping out of her grave: green face, pointed hat, purple robe and a broom. A trap, not a target. */
+function buildWitchBust(glowTex) {
   const group = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2a1f45, roughness: 0.8, emissive: 0x1a0f33 });
-  const wingMat = new THREE.MeshStandardMaterial({
-    color: 0x1f1636,
-    roughness: 0.9,
-    emissive: 0x120a24,
-    side: THREE.DoubleSide,
-  });
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+  const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra });
+  const robe = mat(0x3a1f66, { emissive: 0x1d0f3a });
+  const hatMat = mat(0x1a1030, { emissive: 0x0c0618 });
+  const skin = mat(0x9bd77a, { emissive: 0x2d5016 });
+  const band = mat(0xf97316, { emissive: 0x9a3a00 });
+  const wood = mat(0x6b4a2b);
+  const straw = mat(0xc9a13c);
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xb6ff8a });
+  const add = (geo, m, x, y, z) => {
+    const o = new THREE.Mesh(geo, m);
+    o.position.set(x, y, z);
+    o.castShadow = true;
+    group.add(o);
+    return o;
+  };
+  add(new THREE.ConeGeometry(0.46, 1.0, 14), robe, 0, 0.5, 0);
+  add(new THREE.SphereGeometry(0.21, 14, 12), skin, 0, 1.12, 0);
+  add(new THREE.ConeGeometry(0.05, 0.2, 8), skin, 0, 1.08, 0.24).rotation.x = Math.PI / 2; // hooked nose
+  [-0.08, 0.08].forEach((x) => add(new THREE.SphereGeometry(0.035, 8, 8), eyeMat, x, 1.16, 0.19));
+  add(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 18), hatMat, 0, 1.3, 0); // brim
+  add(new THREE.CylinderGeometry(0.23, 0.25, 0.1, 14), band, 0, 1.36, 0);
+  add(new THREE.ConeGeometry(0.24, 0.8, 14), hatMat, 0.03, 1.78, 0).rotation.z = 0.22;
+  // broom held upright at her side
+  add(new THREE.CylinderGeometry(0.035, 0.035, 1.4, 8), wood, 0.5, 0.75, 0.12).rotation.z = -0.12;
+  add(new THREE.ConeGeometry(0.17, 0.42, 10), straw, 0.58, 0.12, 0.12).rotation.z = Math.PI - 0.12;
 
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), bodyMat);
-  body.scale.set(1, 1.1, 0.9);
-  body.castShadow = true;
-  group.add(body);
-
-  const earGeo = new THREE.ConeGeometry(0.09, 0.22, 6);
-  [-1, 1].forEach((side) => {
-    const ear = new THREE.Mesh(earGeo, bodyMat);
-    ear.position.set(side * 0.15, 0.34, 0);
-    ear.rotation.z = -side * 0.2;
-    group.add(ear);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), eyeMat);
-    eye.position.set(side * 0.11, 0.08, 0.24);
-    group.add(eye);
-  });
-
-  const shape = new THREE.Shape();
-  shape.moveTo(0, 0.18);
-  shape.lineTo(0.55, 0.42);
-  shape.lineTo(0.95, 0.12);
-  shape.lineTo(0.78, 0.02);
-  shape.lineTo(0.62, 0.1);
-  shape.lineTo(0.5, -0.05);
-  shape.lineTo(0.3, 0.02);
-  shape.lineTo(0, -0.15);
-  shape.closePath();
-  const wingGeo = new THREE.ShapeGeometry(shape);
-  const wings = [-1, 1].map((side) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(side * 0.22, 0.05, 0);
-    const wing = new THREE.Mesh(wingGeo, wingMat);
-    wing.scale.x = side;
-    wing.castShadow = true;
-    pivot.add(wing);
-    group.add(pivot);
-    return { pivot, side };
-  });
-  group.position.y = 0.85;
-  return { group, wings };
+  const glow = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: glowTex,
+      color: 0x4ade80,
+      transparent: true,
+      opacity: 0.4,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  glow.scale.set(2.2, 2.4, 1);
+  glow.position.set(0, 1.0, -0.15);
+  group.add(glow);
+  return group;
 }
 
 export class GameScene {
@@ -308,7 +296,7 @@ export class GameScene {
    * @param {object} cb callbacks: onScore(score), onTime(secondsLeft),
    *   onWhack({kind, points, x, y, golden}), onEnd(finalScore), onPause(paused),
    *   onLightning({golden, delay, strength}) where delay is seconds until the thunder is heard,
-   *   onSpawn({kind}) for ghost/golden/boss/pumpkin/witch, onCombo({streak, active, activated, broke}),
+   *   onSpawn({kind}) for ghost/golden/boss/pumpkin/witch (the witch is a trap that curses you if whacked), onCombo({streak, active, activated, broke}),
    *   onBoost({left}) seconds of double points left, onBoss({hp, max}) or null,
    *   onAtmosphere({tension, red}) as the graveyard gets scarier, onCurse({type, left, started}) or null
    */
@@ -328,7 +316,9 @@ export class GameScene {
     this.flashScale = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0.3 : 1;
     this.pumpkins = [];
     this.curDiff = difficulty(0);
-    this.nextWitch = 15;
+    this.lastCurse = null;
+    this.darkK = 0;
+    this.lightK = 1;
     this.streak = 0;
     this.boostLeft = 0;
     this.lastBoostShown = 0;
@@ -362,7 +352,6 @@ export class GameScene {
     this._buildGraves();
     this._buildScenery();
     this._buildGhosts();
-    this._buildWitch();
     this._buildPower();
 
     this._onResize = this._onResize.bind(this);
@@ -867,9 +856,9 @@ export class GameScene {
       crown.visible = false;
       ghostGroup.add(crown);
 
-      const bat = buildBat();
-      bat.group.visible = false;
-      root.add(bat.group);
+      const witch = buildWitchBust(this.glowTex);
+      witch.visible = false;
+      root.add(witch);
 
       const hit = new THREE.Mesh(this.hitGeo, this.hitMat);
       hit.position.y = 0.8;
@@ -892,9 +881,8 @@ export class GameScene {
         attached: null,
         crown,
         ghostGroup,
-        batGroup: bat.group,
-        wings: bat.wings,
-        kind: 'ghost', // ghost | bat
+        witchGroup: witch,
+        kind: 'ghost', // ghost | witch | pumpkin | boss
         hit,
         state: 'idle', // idle | rising | up | sinking | popping
         t: 0,
@@ -936,119 +924,19 @@ export class GameScene {
     this.bossGlow.position.set(0, 0.55, 0.1);
   }
 
-  _buildWitch() {
-    const group = new THREE.Group();
-    const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra });
-    const wood = mat(0x6b4a2b);
-    const straw = mat(0xc9a13c);
-    const robe = mat(0x2a1a4a, { emissive: 0x160a2c });
-    const hatMat = mat(0x1a1030, { emissive: 0x0c0618 });
-    const skin = mat(0x9bd77a, { emissive: 0x2d5016 });
-    const band = mat(0xf97316, { emissive: 0x9a3a00 });
-
-    // Broom, flying along +x (the model faces +x).
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.3, 8), wood);
-    handle.rotation.z = Math.PI / 2;
-    group.add(handle);
-    const bristles = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.9, 12), straw);
-    bristles.rotation.z = -Math.PI / 2; // apex toward the handle
-    bristles.position.set(-1.45, 0, 0);
-    group.add(bristles);
-
-    // Witch: robe, head, nose, hat.
-    const body = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.0, 12), robe);
-    body.position.set(0.05, 0.55, 0);
-    group.add(body);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 12), skin);
-    head.position.set(0.1, 1.2, 0);
-    group.add(head);
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.22, 8), skin);
-    nose.rotation.z = -Math.PI / 2;
-    nose.position.set(0.33, 1.17, 0);
-    group.add(nose);
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.04, 16), hatMat);
-    brim.position.set(0.1, 1.36, 0);
-    group.add(brim);
-    const bandMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.1, 14), band);
-    bandMesh.position.set(0.1, 1.42, 0);
-    group.add(bandMesh);
-    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.23, 0.7, 14), hatMat);
-    hat.position.set(0.05, 1.78, 0);
-    hat.rotation.z = 0.25; // bent tip trailing behind
-    group.add(hat);
-
-    // Green glow at the tail, and a generous invisible hit area for a fast target.
-    const glow = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: this.glowTex,
-        color: 0x4ade80,
-        transparent: true,
-        opacity: 0.55,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      })
-    );
-    glow.scale.set(2.4, 2.4, 1);
-    glow.position.set(-1.6, 0, 0);
-    group.add(glow);
-
-    const hit = new THREE.Mesh(new THREE.SphereGeometry(1.25, 10, 8), this.hitMat);
-    hit.position.set(-0.1, 0.6, 0);
-    hit.userData.witch = true;
-    group.add(hit);
-
-    group.scale.setScalar(1.4);
-    group.visible = false;
-    this.scene.add(group);
-    this.witch = { group, hit, active: false, t: 0, dir: 1, y0: 3.4, z: -1, sparkT: 0 };
-  }
-
-  _spawnWitch() {
-    const w = this.witch;
-    w.active = true;
-    w.t = 0;
-    w.dir = Math.random() < 0.5 ? 1 : -1;
-    w.y0 = 3.1 + Math.random() * 0.7;
-    // Sometimes she casts a curse halfway across. Whack her first and it never happens.
-    w.cast = false;
-    w.curse = Math.random() < CURSE_CHANCE && this.timeLeft > 8 ? (Math.random() < 0.5 ? 'speed' : 'fog') : null;
-    w.group.visible = true;
-    this.nextWitch = WITCH_GAP[0] + Math.random() * (WITCH_GAP[1] - WITCH_GAP[0]);
-    this.cb.onSpawn?.({ kind: 'witch' });
-  }
-
-  _hideWitch() {
-    this.witch.active = false;
-    this.witch.group.visible = false;
-  }
-
-  _updateWitch(dt, time) {
-    const w = this.witch;
-    if (!w.active) return;
-    w.t += dt;
-    const k = clamp01(w.t / WITCH_FLIGHT);
-    const x = w.dir * lerp(-14, 14, k);
-    w.group.position.set(x, w.y0 + Math.sin(w.t * 5) * 0.28, w.z);
-    w.group.rotation.set(0, w.dir > 0 ? 0 : Math.PI, Math.sin(w.t * 5 + 1) * 0.12);
-
-    // Trail of sparks behind the broom.
-    w.sparkT -= dt;
-    if (w.sparkT <= 0) {
-      w.sparkT = 0.05;
-      const tail = new THREE.Vector3(x - w.dir * 2.2, w.group.position.y, w.z);
-      this._addParticle(tail, new THREE.Vector3((Math.random() - 0.5) * 0.6, Math.random() * 0.4, (Math.random() - 0.5) * 0.6), Math.random() < 0.5 ? 0x4ade80 : 0xa78bfa, 0.7);
-    }
-    if (w.curse && !w.cast && k >= 0.45) {
-      w.cast = true;
-      this._castCurse(w.curse);
-    }
-    if (k >= 1) this._hideWitch();
-  }
-
   _castCurse(type) {
     this.curse = { type, left: CURSE_SECONDS };
     this.lastCurseShown = CURSE_SECONDS;
     this.cb.onCurse?.({ type, left: CURSE_SECONDS, started: true });
+  }
+
+  /** A random curse, never the same one twice in a row. Returns its type. */
+  _castRandomCurse() {
+    const options = CURSE_TYPES.filter((c) => c !== this.lastCurse);
+    const type = options[Math.floor(Math.random() * options.length)];
+    this.lastCurse = type;
+    this._castCurse(type);
+    return type;
   }
 
   _endCurse() {
@@ -1060,18 +948,6 @@ export class GameScene {
   /** Ghosts move this much faster while the speed curse is on. */
   _speedMul() {
     return this.curse && this.curse.type === 'speed' ? CURSE_SPEED : 1;
-  }
-
-  _whackWitch(sx, sy) {
-    const w = this.witch;
-    const mult = this._multiplier();
-    const points = WITCH_POINTS * mult;
-    this.score += points;
-    this._burstAt(w.group.position.clone(), 0xa78bfa, 30);
-    this._burstAt(w.group.position.clone(), 0x4ade80, 18);
-    this._hideWitch();
-    this.cb.onScore?.(this.score);
-    this.cb.onWhack?.({ kind: 'witch', points, mult, x: sx, y: sy, golden: false });
   }
 
   // ------------------------------------------------------------- game flow
@@ -1096,13 +972,11 @@ export class GameScene {
     this.cb.onCombo?.({ streak: 0, active: false });
     this.cb.onBoost?.({ left: 0 });
     this.cb.onBoss?.(null);
-    this._hideWitch();
-    this.nextWitch = WITCH_FIRST[0] + Math.random() * (WITCH_FIRST[1] - WITCH_FIRST[0]);
     this.cb.onScore?.(0);
     this.cb.onTime?.(ROUND_SECONDS);
   }
 
-  /** Freezes or resumes the round (timer, spawns, ghosts, bats, particles). */
+  /** Freezes or resumes the round (timer, spawns, ghosts, witches, particles). */
   setPaused(value) {
     if (this.paused === value) return;
     if (value && !this.running) return; // nothing to pause
@@ -1118,7 +992,6 @@ export class GameScene {
   stop() {
     this.running = false;
     this.paused = false;
-    this._hideWitch();
     this.ghosts.forEach((g) => {
       if (g.state === 'rising' || g.state === 'up') {
         g.state = 'sinking';
@@ -1147,27 +1020,27 @@ export class GameScene {
     g.haloMat.opacity = EYE_HALO_OPACITY;
   }
 
-  /** Picks what to spawn (ghost or bat) and where, respecting the caps. */
+  /** Picks what to spawn (ghost or witch) and where, respecting the caps. */
   _spawnTarget(d, elapsed) {
     const free = this.ghosts.filter((g) => g.state === 'idle');
     if (!free.length) return;
 
     const live = this.ghosts.filter((g) => g.state !== 'idle');
     const ghostsUp = live.filter((g) => g.kind === 'ghost').length;
-    const batsUp = live.filter((g) => g.kind === 'bat').length;
+    const witchesUp = live.filter((g) => g.kind === 'witch').length;
     const maxGhosts = elapsed < WARMUP_SECONDS ? MAX_GHOSTS_WARMUP : MAX_GHOSTS;
-    const batsAllowed = elapsed >= WARMUP_SECONDS && batsUp < MAX_BATS;
+    const witchesAllowed = elapsed >= WARMUP_SECONDS && witchesUp < MAX_WITCHES;
 
     let kind = null;
-    if (batsAllowed && Math.random() < BAT_CHANCE) kind = 'bat';
+    if (witchesAllowed && Math.random() < WITCH_CHANCE) kind = 'witch';
     else if (ghostsUp < maxGhosts) kind = 'ghost';
-    else if (batsAllowed) kind = 'bat';
+    else if (witchesAllowed) kind = 'witch';
     if (!kind) return;
 
     const g = free[Math.floor(Math.random() * free.length)];
     g.kind = kind;
     g.ghostGroup.visible = kind === 'ghost';
-    g.batGroup.visible = kind === 'bat';
+    g.witchGroup.visible = kind === 'witch';
     g.hiddenY = HIDDEN_Y;
 
     if (kind === 'ghost') {
@@ -1191,6 +1064,7 @@ export class GameScene {
     g.root.scale.setScalar(1);
     g.root.position.y = HIDDEN_Y;
 
+    if (kind === 'witch') this.cb.onSpawn?.({ kind: 'witch' });
     if (kind === 'ghost') {
       this.cb.onSpawn?.({ kind: g.golden ? 'golden' : 'ghost' });
       // The golden ghost arrives with lightning and thunder.
@@ -1211,7 +1085,7 @@ export class GameScene {
     g.hp = BOSS_HITS;
     g.hiddenY = -3.4; // a big body needs a deeper hiding place
     g.ghostGroup.visible = true;
-    g.batGroup.visible = false;
+    g.witchGroup.visible = false;
     g.body.material = this.bossMat;
     g.crown.visible = false;
     g.eyeMat.color.set(0xff3030);
@@ -1241,7 +1115,7 @@ export class GameScene {
     g.golden = false;
     g.hiddenY = HIDDEN_Y;
     g.ghostGroup.visible = false;
-    g.batGroup.visible = false;
+    g.witchGroup.visible = false;
     g.dur = { rise: d.rise * 1.1, stay: d.stay * 1.6, sink: d.sink };
     g.state = 'rising';
     g.t = 0;
@@ -1255,24 +1129,25 @@ export class GameScene {
     return true;
   }
 
-  /** After a ghost sinks unwhacked, a bat may pop up from the same grave. */
-  _revengeBat(g) {
+  /** After a ghost sinks unwhacked, a witch may pop up from the same grave. */
+  _revengeWitch(g) {
     const elapsed = ROUND_SECONDS - this.timeLeft;
     if (!this.running || this.paused || elapsed < WARMUP_SECONDS) return;
-    if (Math.random() >= REVENGE_BAT_CHANCE) return;
-    const batsUp = this.ghosts.filter((x) => x.state !== 'idle' && x.kind === 'bat').length;
-    if (batsUp >= MAX_BATS_REVENGE) return;
+    if (Math.random() >= REVENGE_WITCH_CHANCE) return;
+    const witchesUp = this.ghosts.filter((x) => x.state !== 'idle' && x.kind === 'witch').length;
+    if (witchesUp >= MAX_WITCHES_REVENGE) return;
     const d = this.curDiff;
-    g.kind = 'bat';
+    g.kind = 'witch';
     g.golden = false;
     g.ghostGroup.visible = false;
-    g.batGroup.visible = true;
+    g.witchGroup.visible = true;
     g.dur = { rise: d.rise, stay: d.stay, sink: d.sink };
     g.state = 'rising';
     g.t = 0;
     g.root.visible = true;
     g.root.scale.setScalar(1);
     g.root.position.set(g.grave.x, HIDDEN_Y, g.grave.z);
+    this.cb.onSpawn?.({ kind: 'witch' });
   }
 
   _endRound() {
@@ -1299,7 +1174,6 @@ export class GameScene {
     const targets = this.ghosts
       .filter((g) => ['rising', 'up', 'sinking'].includes(g.state))
       .map((g) => g.hit);
-    if (this.witch.active) targets.push(this.witch.hit);
     // updateMatrixWorld is current from the last render
     const hits = this.raycaster.intersectObjects(targets, false);
     if (!hits.length) {
@@ -1310,8 +1184,7 @@ export class GameScene {
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
     const obj = hits[0].object;
-    if (obj.userData.witch) this._whackWitch(sx, sy);
-    else this._whack(obj.userData.ghost, sx, sy);
+    this._whack(obj.userData.ghost, sx, sy);
   }
 
   /** Points are doubled (never quadrupled) by the combo OR the pumpkin power-up. */
@@ -1331,9 +1204,12 @@ export class GameScene {
     let mult = 1;
     let defeated = false;
 
-    if (kind === 'bat') {
-      points = -BAT_PENALTY; // penalties are never doubled
+    let curse = null;
+
+    if (kind === 'witch') {
+      // Whacking a witch is a mistake: no points, the streak breaks, and she curses the round.
       this._breakStreak();
+      curse = this._castRandomCurse();
     } else if (kind === 'pumpkin') {
       this.boostLeft = POWER_SECONDS;
       this.lastBoostShown = POWER_SECONDS;
@@ -1364,15 +1240,15 @@ export class GameScene {
     ghost.state = 'popping';
     ghost.t = 0;
     this._burst(ghost);
-    if (kind !== 'bat' && kind !== 'pumpkin') this._spawnGoo(ghost);
+    if (kind !== 'witch' && kind !== 'pumpkin') this._spawnGoo(ghost);
     this.cb.onScore?.(this.score);
-    this.cb.onWhack?.({ kind, points, mult, defeated, x: sx, y: sy, golden: ghost.golden });
+    this.cb.onWhack?.({ kind, points, mult, defeated, curse, x: sx, y: sy, golden: ghost.golden });
   }
 
   _burst(ghost) {
     const k = ghost.kind;
     const color =
-      k === 'bat' ? 0xf97316 : k === 'boss' ? 0xff4a4a : k === 'pumpkin' ? 0xffd36a : ghost.golden ? 0xfbbf24 : 0xb4f5c8;
+      k === 'witch' ? 0xa78bfa : k === 'boss' ? 0xff4a4a : k === 'pumpkin' ? 0xffd36a : ghost.golden ? 0xfbbf24 : 0xb4f5c8;
     const origin = ghost.root.position.clone();
     origin.y += 0.9 * ghost.root.scale.y;
     const count = k === 'boss' ? 44 : ghost.golden || k === 'pumpkin' ? 24 : 14;
@@ -1431,14 +1307,14 @@ export class GameScene {
         if (k >= 1) {
           const wasGhost = g.kind === 'ghost';
           this._resetGhost(g);
-          if (wasGhost) this._revengeBat(g);
+          if (wasGhost) this._revengeWitch(g);
         }
         break;
       }
       case 'popping': {
         const k = clamp01(g.t / 0.14);
-        if (g.kind === 'bat' || g.kind === 'pumpkin') {
-          g.root.scale.setScalar((g.popFrom || 1) * (1 - k * 0.9)); // bats and pumpkins shrink away
+        if (g.kind === 'witch' || g.kind === 'pumpkin') {
+          g.root.scale.setScalar((g.popFrom || 1) * (1 - k * 0.9)); // witches and pumpkins shrink away
           if (k >= 1) this._resetGhost(g);
         } else {
           g.root.scale.setScalar((g.popFrom || 1) * (1 + k * 0.35));
@@ -1467,12 +1343,6 @@ export class GameScene {
       g.root.scale.setScalar(BOSS_SCALE * (1 + 0.14 * f));
       g.root.rotation.z += Math.sin(time * 70) * 0.18 * f;
     }
-    if (g.kind === 'bat' && g.state !== 'idle') {
-      const flap = Math.sin(time * 24 + g.phase) * 0.7;
-      g.wings.forEach(({ pivot, side }) => {
-        pivot.rotation.z = side * (0.25 + flap);
-      });
-    }
   }
 
   /** Glow, light and sparkles that make the power-up pumpkin easy to spot. */
@@ -1483,7 +1353,7 @@ export class GameScene {
       return;
     }
     this.powerLight.position.set(g.root.position.x, g.root.position.y + 1, g.root.position.z + 0.8);
-    this.powerLight.intensity = 14 + Math.sin(time * 14) * 3;
+    this.powerLight.intensity = (14 + Math.sin(time * 14) * 3) * this.lightK;
     this.powerGroup.rotation.y = Math.sin(time * 3) * 0.3;
     this.powerHalo.material.opacity = 0.75 + Math.sin(time * 10) * 0.2;
     this.sparkT -= dt;
@@ -1600,6 +1470,10 @@ export class GameScene {
     const red = clamp01((t - 0.1) / 0.7); // starts reddening about a third in, fully blood-red by the last 10 s
 
     this.baseBg.copy(BG_CALM).lerp(BG_BLOOD, red);
+    const darkTarget = this.curse && this.curse.type === 'dark' ? 1 : 0;
+    this.darkK += (darkTarget - this.darkK) * Math.min(1, dt * 4);
+    this.lightK = 1 - (1 - CURSE_DARK_LIGHT) * this.darkK; // darkness curse: the lights dim
+    this.baseBg.multiplyScalar(0.3 + 0.7 * this.lightK);
     const fogTarget = this.curse && this.curse.type === 'fog' ? 1 : 0;
     this.curseFogK += (fogTarget - this.curseFogK) * Math.min(1, dt * 4);
     this.scene.fog.density = lerp(lerp(FOG_LIGHT, FOG_THICK, t), CURSE_FOG, this.curseFogK);
@@ -1645,9 +1519,9 @@ export class GameScene {
     const calm = Math.sin(time * 0.6) * 0.12;
     const flick = Math.sin(time * 11.3) * Math.sin(time * 4.1) * 0.1;
     const dip = Math.pow(Math.max(0, Math.sin(time * 0.37 + 1.3)), 18) * 0.45; // rare, slow dim
-    this.moon.intensity = (1.9 + calm + flick - dip * 0.8) * (1 - 0.12 * red) + flash * 6;
-    this.hemi.intensity = 0.8 + calm * 0.3 + flash * 2.2;
-    this.eerie.intensity = 12 + Math.sin(time * 2.3) * 2 + Math.sin(time * 7.1);
+    this.moon.intensity = (1.9 + calm + flick - dip * 0.8) * (1 - 0.12 * red) * this.lightK + flash * 6;
+    this.hemi.intensity = (0.8 + calm * 0.3) * this.lightK + flash * 2.2;
+    this.eerie.intensity = (12 + Math.sin(time * 2.3) * 2 + Math.sin(time * 7.1)) * this.lightK;
 
     // Sky/fog brighten during a flash.
     this.scene.background.copy(this.baseBg).lerp(this.flashCol, flash * 0.6);
@@ -1655,7 +1529,7 @@ export class GameScene {
 
     this.pumpkins.forEach((pk) => {
       const f = 1 + Math.sin(time * 9 + pk.phase) * 0.12 + Math.sin(time * 23 + pk.phase * 2) * 0.08;
-      pk.light.intensity = 5 * f;
+      pk.light.intensity = 5 * f * this.lightK;
       pk.halo.material.opacity = 0.5 * f;
     });
   }
@@ -1699,7 +1573,6 @@ export class GameScene {
         const d = difficulty(p);
         this.curDiff = d;
         const elapsed = ROUND_SECONDS - this.timeLeft;
-        this.nextWitch -= dt;
         if (this.curse) {
           this.curse.left -= dt;
           const shown = Math.max(0, Math.ceil(this.curse.left));
@@ -1709,7 +1582,6 @@ export class GameScene {
             this.cb.onCurse?.({ type: this.curse.type, left: shown });
           }
         }
-        if (this.nextWitch <= 0 && !this.witch.active && this.timeLeft > 4) this._spawnWitch();
 
         if (this.boostLeft > 0) {
           this.boostLeft = Math.max(0, this.boostLeft - dt);
@@ -1736,7 +1608,6 @@ export class GameScene {
     }
 
     this.ghosts.forEach((g) => this._updateGhost(g, dt, time));
-    this._updateWitch(dt, time);
     this._updateHouse(dt, time);
     this._updatePower(dt, time);
     this._updateParticles(dt);

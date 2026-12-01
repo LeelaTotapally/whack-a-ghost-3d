@@ -209,17 +209,17 @@ export function playGoldHit() {
 let witchBus = null;
 
 /**
- * Shrieky cackle that runs for the whole witch flight (about 2.3 s): a string of
- * wobbling "hee" notes with a shrieking swell every few notes and a long shriek at the end.
+ * Shrieky cackle when a witch pops out of her grave (about as long as she stays up): a string of
+ * wobbling "hee" notes with a shrieking swell every few notes and a longer shriek at the end.
  */
-export function playWitchLaugh() {
+export function playWitchLaugh(total = 1.1) {
   if (!ctx || muted) return;
   stopWitchLaugh();
   witchBus = ctx.createGain();
   witchBus.connect(master);
   const out = witchBus;
   const step = 0.13;
-  const n = 17;
+  const n = Math.max(4, Math.floor(total / step));
   for (let i = 0; i < n; i++) {
     const base = 720 + 330 * Math.sin(i * 0.9) + (i / n) * 260;
     tone({
@@ -240,7 +240,7 @@ export function playWitchLaugh() {
       tone({ type: 'sawtooth', from: 900, to: 2300, start: i * step, dur: 0.38, gain: 0.07, attack: 0.03, vibrato: { rate: 22, depth: 140 }, filter: 4500, out });
     }
   }
-  tone({ type: 'sawtooth', from: 1500, to: 3200, start: 1.9, dur: 0.4, gain: 0.1, attack: 0.04, vibrato: { rate: 26, depth: 180 }, filter: 6000, out });
+  tone({ type: 'sawtooth', from: 1500, to: 3200, start: Math.max(0, total - 0.4), dur: 0.4, gain: 0.1, attack: 0.04, vibrato: { rate: 26, depth: 180 }, filter: 6000, out });
 }
 
 /** Cuts the witch's laugh short (she was whacked, the game paused or the round ended). */
@@ -311,12 +311,6 @@ export function playBossDefeat() {
   });
   tone({ type: 'sine', from: 130.8, start: 0.52, dur: 1.1, gain: 0.3 });
   tone({ type: 'triangle', from: 2093, start: 0.55, dur: 0.9, gain: 0.05 });
-}
-
-/** Low, rough buzz when a bat is hit. */
-export function playBuzz() {
-  tone({ type: 'sawtooth', from: 85, to: 60, dur: 0.38, gain: 0.35, filter: 420 });
-  tone({ type: 'square', from: 92, to: 64, dur: 0.38, gain: 0.12, filter: 300 });
 }
 
 /** Short descending jingle when the round ends. */

@@ -17,13 +17,16 @@ import {
   playBossGrowl,
   playBossHit,
   playBossDefeat,
-  playBuzz,
   playGameOver,
   playThunder,
   startAmbience,
   stopAmbience,
   setAmbienceTension,
 } from './audio.js';
+
+// What the player sees for each curse the witches can cast.
+const CURSE_NAMES = { fog: 'Fog!', speed: 'Faster ghosts!', dark: 'Darkness!' };
+const CURSE_CHIPS = { fog: 'thick fog', speed: 'faster ghosts', dark: 'darkness' };
 
 const SCORES_KEY = 'whack-a-ghost-3d:scores';
 const OLD_BEST_KEY = 'whack-a-ghost-3d:best'; // from earlier versions; migrated into the top list
@@ -164,10 +167,6 @@ export default function App() {
             playBossHit();
             text = 'HIT!';
             cls = 'bad';
-          } else if (kind === 'bat') {
-            playBuzz();
-            text = `\u2212${-points}`;
-            cls = 'bad';
           } else if (kind === 'pumpkin') {
             playSparkle();
             text = '\u00D72 POINTS!';
@@ -175,7 +174,7 @@ export default function App() {
           } else if (kind === 'witch') {
             stopWitchLaugh();
             playWitchScream();
-            text = `+${points}`;
+            text = 'CURSED!';
             cls = 'witch';
           } else if (kind === 'boss') {
             if (defeated) playBossDefeat();
@@ -273,6 +272,7 @@ export default function App() {
       <div className="vignette" aria-hidden="true" />
       <div className={`curse-fog ${curse && curse.type === 'fog' ? 'on' : ''}`} aria-hidden="true" />
       <div className={`curse-speed ${curse && curse.type === 'speed' ? 'on' : ''}`} aria-hidden="true" />
+      <div className={`curse-dark ${curse && curse.type === 'dark' ? 'on' : ''}`} aria-hidden="true" />
 
       {bolt && (
         <div className="bolt-layer" aria-hidden="true" key={bolt.id}>
@@ -320,7 +320,7 @@ export default function App() {
           )}
           {curse && (
             <div className="chip curse">
-              Cursed {'\u00B7'} {curse.type === 'speed' ? 'faster ghosts' : 'thick fog'} {'\u00B7'} {curse.left}s
+              Cursed {'\u00B7'} {CURSE_CHIPS[curse.type]} {'\u00B7'} {curse.left}s
             </div>
           )}
           {boost > 0 && <div className="chip boost">Pumpkin power \u00D72 \u00B7 {boost}s</div>}
@@ -336,7 +336,7 @@ export default function App() {
       {curseMsg && phase === 'playing' && (
         <div className="curse-msg" key={curseMsg.id} aria-live="polite">
           <div className="curse-title">The witch cursed you!</div>
-          <div className="curse-sub">{curseMsg.type === 'speed' ? 'The ghosts are faster!' : 'Thick fog rolls in!'}</div>
+          <div className="curse-sub">{CURSE_NAMES[curseMsg.type]}</div>
         </div>
       )}
 
@@ -389,9 +389,10 @@ export default function App() {
               Whack-a-Ghost <span>3D</span>
             </h1>
             <p className="hint">
-              Whack the ghosts as they rise from the graves. <b className="goldtxt">Golden ghost</b> +5, the witch on
-              her broom +10, and a boss in the last 10 seconds. Three ghosts in a row doubles your points, and so does
-              the glowing pumpkin. Avoid the <b className="battxt">bats</b> (&minus;2). {ROUND_SECONDS} seconds. P pauses.
+              Whack the ghosts as they rise from the graves. <b className="goldtxt">Golden ghost</b> +5, and a boss in
+              the last 10 seconds. Three ghosts in a row doubles your points, and so does the glowing pumpkin. Leave
+              the <b className="witchtxt">witches</b> alone: whack one and she curses you. {ROUND_SECONDS} seconds. P
+              pauses.
             </p>
             <div className="scores">
               <div className="scores-title">Top scores</div>

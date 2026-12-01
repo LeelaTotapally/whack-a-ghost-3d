@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.js. The player has 60 seconds to whack ghosts that pop up from the graves of a night-time graveyard, while avoiding bats and chasing bonus characters. The scene looks spooky but stays readable. The game works with mouse and touch input.
+Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.js. The player has 60 seconds to whack ghosts that pop up from the graves of a night-time graveyard, while avoiding the witches that pop up from the graves. The scene looks spooky but stays readable. The game works with mouse and touch input.
 
 ## Glossary
 
@@ -13,8 +13,8 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 - **Golden Ghost**: a rare Ghost variant worth 5 points.
 - **Round**: one 60-second play session.
 - **Warm-up**: the first 5 seconds of a Round.
-- **Bat**: a trap target that costs points when whacked.
-- **Witch**: a rare bonus character that flies across the top of the Scene on a broomstick.
+- **Witch**: a trap that pops up from a Grave like a Ghost. Whacking her casts a random curse on the Round. Leaving her alone is safe.
+- **Curse**: a 5-second effect (fog, faster ghosts or darkness) cast when a Witch is whacked.
 - **Combo**: the count of consecutive successful Ghost whacks.
 - **Power-up Pumpkin**: a rare glowing pumpkin that doubles points for 10 seconds when whacked.
 - **Boss**: a big Ghost with a red glow that appears in the last 10 seconds and takes 3 whacks.
@@ -119,19 +119,19 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 3. THE Game SHALL build to static files that can be hosted under a sub-path, including GitHub Pages.
 4. WHEN code is pushed to `main`, THE repository workflow SHALL build the Game and publish it to GitHub Pages.
 
-### Requirement 10: Bats
+### Requirement 10: Witches (traps)
 
 **User story:** As a player, I want to avoid some targets, so that I cannot just tap everything.
 
 #### Acceptance criteria
 
-1. DURING the Warm-up, THE Game SHALL NOT spawn Bats.
-2. AFTER the Warm-up, THE Game SHALL also spawn Bats at free Graves, using the same rise, stay and sink motion as Ghosts. Regular Bat spawns SHALL keep at most 1 Bat visible at a time.
-3. THE Bat SHALL look clearly different from a Ghost (dark body, flapping wings, orange eyes).
-4. WHEN the player whacks a Bat, THE Game SHALL subtract 2 points (never doubled), the score SHALL NOT go below 0, and the Combo SHALL break.
-5. WHEN a Bat is whacked, THE Game SHALL show a floating "-2" indicator and play a low buzz.
-6. WHEN a Ghost sinks back down without being whacked, AFTER the Warm-up, THE Game SHALL spawn a Bat from that same Grave right after, with a probability of about 30%.
-7. A follow-up Bat MAY bring the number of visible Bats to 2, never more. WHEN a Ghost is whacked, or the Round has ended, THE Game SHALL NOT spawn a follow-up Bat.
+1. DURING the Warm-up, THE Game SHALL NOT spawn Witches.
+2. AFTER the Warm-up, THE Game SHALL also spawn Witches at free Graves, using the same rise, stay and sink motion as Ghosts. Regular Witch spawns SHALL keep at most 1 Witch visible at a time.
+3. THE Witch SHALL look clearly different from a Ghost (green face, pointed hat, purple robe, a broom and green glowing eyes).
+4. WHEN the player whacks a Witch, THE Game SHALL leave the score unchanged, break the Combo and cast a random Curse (see Requirement 20).
+5. WHEN a Witch is left alone and sinks back down, NOTHING SHALL happen. She is only dangerous if whacked.
+6. WHEN a Ghost sinks back down without being whacked, AFTER the Warm-up, THE Game SHALL spawn a Witch from that same Grave right after, with a probability of about 30%.
+7. A follow-up Witch MAY bring the number of visible Witches to 2, never more. WHEN a Ghost is whacked, or the Round has ended, THE Game SHALL NOT spawn a follow-up Witch.
 
 ### Requirement 11: Sound effects
 
@@ -142,8 +142,8 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 1. WHEN any Ghost pops up from a Grave, THE Game SHALL play a loud pop.
 2. WHEN a white Ghost is whacked, THE Game SHALL play a short, soft "Boo!".
 3. WHEN a Golden Ghost pops up, THE Game SHALL also play a long, echoing "Boooo!". WHEN it is whacked, THE Game SHALL play a short bright hit sound.
-4. WHEN a Bat is whacked, THE Game SHALL play a low buzz.
-5. WHILE the Witch is flying across, THE Game SHALL play a shrieky cackle for the whole flight. WHEN she is whacked, THE cackle SHALL stop and THE Game SHALL play a high-pitched scream. THE cackle SHALL also stop when the Game is paused or the Round ends.
+4. WHEN a Witch pops up from a Grave, THE Game SHALL play a shrieky laugh. THE laugh SHALL stop when she is whacked, the Game is paused or the Round ends.
+5. WHEN a Witch is whacked, THE Game SHALL play a high-pitched shriek and the curse sound.
 6. WHEN the Combo activates double points, THE Game SHALL play a rising chime.
 7. WHEN the Power-up Pumpkin pops up, THE Game SHALL play a soft sparkle. WHEN it is whacked, THE Game SHALL play a full sparkle.
 8. WHEN the Boss appears, THE Game SHALL play a deep growl. WHEN the Boss is hit, THE Game SHALL play a thud. WHEN it is defeated, THE Game SHALL play a big triumphant fanfare.
@@ -157,7 +157,7 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 
 1. WHILE a Round is running, THE Game SHALL show a pause button on screen.
 2. WHEN the player presses the pause button or the P key, THE Game SHALL pause the Round.
-3. WHILE paused, THE Game SHALL freeze the timer, spawning, Ghosts, Bats, bonus characters, power-up and effects, and SHALL ignore clicks on the Scene.
+3. WHILE paused, THE Game SHALL freeze the timer, spawning, Ghosts, Witches, the curse, the power-up and effects, and SHALL ignore clicks on the Scene.
 4. WHILE paused, THE Game SHALL show a "Paused - tap to resume" overlay.
 5. WHEN the player taps the overlay, presses the resume button or presses P, THE Game SHALL resume the Round exactly where it stopped.
 
@@ -211,16 +211,19 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 1. EACH Grave SHALL show a short funny-creepy inscription, such as "RIP" and "HERE LIES AL B. BACK".
 2. THE inscriptions SHALL stay readable on every headstone style, using a small plaque on cross-style graves.
 
-### Requirement 20: Witch
+### Requirement 20: Witch curse
 
-**User story:** As a player, I want a rare fast bonus target, so that there is a moment to chase.
+**User story:** As a player, I want a whacked witch to punish me in a surprising way, so that I think before I tap.
 
 #### Acceptance criteria
 
-1. EVERY so often (first flight 12 to 22 seconds into the Round, then every 16 to 28 seconds, never in the last 4 seconds), THE Witch SHALL fly across the top of the Scene on a broomstick, crossing once in about 2.3 seconds.
-2. WHEN the Witch is whacked, THE Game SHALL add 10 points (before any doubling) and the Witch SHALL disappear.
-3. THE Witch SHALL be an extra bonus character. Ghosts SHALL remain the main game.
-4. THE Witch MAY cast a curse during her flight (see Requirement 28).
+1. WHEN the player whacks a Witch (usually by accident), THE Game SHALL cast a random Curse. THE Curse SHALL be different from the previous one each time, including across Rounds.
+2. THE possible Curses SHALL be: (a) thick fog covers the screen for 5 seconds, (b) all Ghosts come up faster for 5 seconds (about 1.6 times faster, including how often they pop up), (c) the lights dim and the screen goes dark for 5 seconds. THE Game SHALL stay playable under each one.
+3. WHEN a Curse is cast, THE Game SHALL show a short message naming it, such as "The witch cursed you! Fog!", with a purple glow, and SHALL play a dark sound.
+4. WHILE a Curse is active, THE Game SHALL show its name and remaining seconds on screen, with a matching effect: drifting fog and thicker 3D fog, a purple pulse around the screen with faster Ghosts, or dim lights with a dark overlay.
+5. THE Curse SHALL end by itself after 5 seconds, when the Round ends and when a new Round starts. WHILE paused, THE Curse timer SHALL freeze. A new Curse SHALL replace the one still running.
+6. THE Curse SHALL NOT change scoring, and the Boss SHALL NOT be affected by the faster-Ghosts Curse.
+7. A Witch that is left alone SHALL cast nothing.
 
 ### Requirement 21: Combo streak
 
@@ -230,7 +233,7 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 
 1. THE Game SHALL count consecutive successful Ghost whacks (white and Golden).
 2. WHEN the Combo reaches 3, THE Game SHALL double all points gained until the Combo breaks, starting with that whack.
-3. THE Combo SHALL break WHEN the player clicks or taps where there is no target, or hits a Bat. The Combo SHALL reset at the start and end of a Round.
+3. THE Combo SHALL break WHEN the player clicks or taps where there is no target, or whacks a Witch. The Combo SHALL reset at the start and end of a Round.
 4. THE Game SHALL show the current Combo on screen, and SHALL make it clear when double points are active.
 5. THE Combo bonus and the Power-up Pumpkin bonus SHALL NOT stack: points are doubled, never quadrupled.
 
@@ -303,21 +306,7 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 3. THE Game SHALL NOT start a new flash while another is still playing, so flashing stays well below 3 per second. A golden-ghost strike that lands during a flash SHALL wait until it ends.
 4. THE gameplay SHALL NOT change.
 
-### Requirement 28: Witch curse
-
-**User story:** As a player, I want the witch to be dangerous sometimes, so that she is a risk as well as a reward.
-
-#### Acceptance criteria
-
-1. WHEN the Witch flies across, SHE SHALL sometimes (about 40% of flights, and not when fewer than 8 seconds remain) cast a curse on the Round, about halfway across.
-2. THE curse SHALL be chosen at random: EITHER all ghosts move faster (about 1.6 times, including the pop-up rate) for 5 seconds, OR thick fog covers the screen for 5 seconds.
-3. WHEN a curse is cast, THE Game SHALL show a short "The witch cursed you!" message with a purple glow, say what the curse is, and play a dark sound.
-4. WHILE a curse is active, THE Game SHALL show the curse and its remaining seconds on screen, and a matching effect (a purple pulse for the speed curse, drifting fog over the screen and thicker 3D fog for the fog curse).
-5. WHEN the player whacks the Witch before she casts, THE curse SHALL NOT happen.
-6. THE curse SHALL end by itself after 5 seconds, and at the end of the Round. WHILE paused, THE curse timer SHALL freeze.
-7. THE curse SHALL NOT change scoring, and the Boss SHALL NOT be affected by the speed curse.
-
-### Requirement 29: Core game unchanged
+### Requirement 28: Core game unchanged
 
 #### Acceptance criteria
 
