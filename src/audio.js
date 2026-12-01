@@ -263,6 +263,13 @@ export function playWitchScream() {
   noiseBurst({ dur: 0.9, gain: 0.09, freq: 3200, q: 0.9, attack: 0.02 });
 }
 
+/** Dark swoosh with a rising whisper-tone when the witch casts a curse. */
+export function playCurse() {
+  tone({ type: 'sawtooth', from: 280, to: 70, dur: 1.1, gain: 0.18, attack: 0.05, vibrato: { rate: 7, depth: 20 }, filter: 900 });
+  tone({ type: 'triangle', from: 300, to: 1300, dur: 1.1, gain: 0.07, attack: 0.25, vibrato: { rate: 12, depth: 70 } });
+  noiseBurst({ dur: 1.0, gain: 0.12, freq: 650, q: 0.8, attack: 0.12 });
+}
+
 /** Rising chime when the double-points combo activates. */
 export function playComboChime() {
   [784, 988, 1175, 1568].forEach((f, i) => {
@@ -365,6 +372,117 @@ export function playThunder(strength = 0.8) {
   amp.connect(master);
   src.start(t0, Math.random() * 2);
   src.stop(t0 + dur + 0.1);
+}
+
+let whiteBuf = null;
+function getWhite() {
+  if (whiteBuf) return whiteBuf;
+  const len = ctx.sampleRate * 3;
+  whiteBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = whiteBuf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  return whiteBuf;
+}
+
+/** Sends a node to the ambience bus, on a random side so it seems to come from the room. */
+function placeInRoom(node) {
+  if (!ambience) return;
+  if (ctx.createStereoPanner) {
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = Math.random() * 1.6 - 0.8;
+    node.connect(pan);
+    pan.connect(ambience.bus);
+  } else {
+    node.connect(ambience.bus);
+  }
+}
+
+/** A faint breathy whisper: white noise through two moving vowel formants, in 3 to 5 soft syllables. */
+function whisper() {
+  if (!ctx || !ambience) return;
+  const t0 = ctx.currentTime + 0.05;
+  const syllables = 3 + Math.floor(Math.random() * 3);
+  const step = 0.24 + Math.random() * 0.1;
+  const dur = syllables * step + 0.35;
+  const vowels = [[500, 1500], [350, 2300], [700, 1200], [300, 2000], [550, 1800]];
+
+  const src = ctx.createBufferSource();
+  src.buffer = getWhite();
+  src.loop = true;
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, t0);
+
+  const f1 = ctx.createBiquadFilter();
+  f1.type = 'bandpass';
+  f1.Q.value = 3.5;
+  const f2 = ctx.createBiquadFilter();
+  f2.type = 'bandpass';
+  f2.Q.value = 5;
+  const g2 = ctx.createGain();
+  g2.gain.value = 0.7;
+  const hiss = ctx.createBiquadFilter(); // the "sss" of a whisper
+  hiss.type = 'bandpass';
+  hiss.frequency.value = 5500;
+  hiss.Q.value = 1.2;
+  const g3 = ctx.createGain();
+  g3.gain.value = 0.35;
+  src.connect(f1);
+  src.connect(f2);
+  src.connect(hiss);
+  f1.connect(amp);
+  f2.connect(g2);
+  g2.connect(amp);
+  hiss.connect(g3);
+  g3.connect(amp);
+
+  for (let i = 0; i < syllables; i++) {
+    const ts = t0 + i * step;
+    const [a, b] = vowels[Math.floor(Math.random() * vowels.length)];
+    f1.frequency.setTargetAtTime(a, ts, 0.04);
+    f2.frequency.setTargetAtTime(b, ts, 0.04);
+    amp.gain.setTargetAtTime(0.9, ts, 0.03);
+    amp.gain.setTargetAtTime(0.0001, ts + step * 0.55, 0.05);
+  }
+  amp.gain.setTargetAtTime(0.0001, t0 + dur, 0.1);
+  placeInRoom(amp);
+  src.start(t0);
+  src.stop(t0 + dur + 0.3);
+}
+
+/** An old-house creak: a jittery low sawtooth through a sharp resonance, like wood slipping and sticking. */
+function creak() {
+  if (!ctx || !ambience) return;
+  const t0 = ctx.currentTime + 0.05;
+  const dur = 0.8 + Math.random() * 1.0;
+  const base = 70 + Math.random() * 60;
+  const glide = (Math.random() < 0.5 ? 1 : -1) * (0.3 + Math.random() * 0.4);
+  const N = 60;
+  const freq = new Float32Array(N);
+  const level = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const k = i / (N - 1);
+    freq[i] = base * (1 + glide * k) * (1 + (Math.random() - 0.5) * 0.3); // stick-slip jitter
+    level[i] = Math.sin(Math.PI * k) * (0.35 + 0.65 * Math.random()) * 0.3;
+  }
+  const osc = ctx.createOscillator();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueCurveAtTime(freq, t0, dur);
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = 400 + Math.random() * 500;
+  bp.Q.value = 10;
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 1800;
+  const amp = ctx.createGain();
+  amp.gain.value = 0;
+  amp.gain.setValueCurveAtTime(level, t0, dur);
+  osc.connect(bp);
+  bp.connect(lp);
+  lp.connect(amp);
+  placeInRoom(amp);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.1);
 }
 
 // Music box melody in A minor (harmonic), 3/4 time. [midi note, beats]; 0 = rest.
@@ -480,6 +598,21 @@ export function startAmbience() {
     ambience.timers.push(id);
   };
   scheduleRumble();
+
+  // --- Faint whispers and old-house creaks, quietly under the wind and music.
+  //     They go through the ambience bus, so mute covers them. They come a bit more often as the tension grows.
+  const scheduleSpooks = (fn, minMs, spanMs, firstMs) => {
+    const next = (delay) => {
+      const id = setTimeout(() => {
+        fn();
+        next((minMs + Math.random() * spanMs) * (1 - 0.5 * Math.min(1, ambTension)));
+      }, delay);
+      ambience.timers.push(id);
+    };
+    next(firstMs);
+  };
+  scheduleSpooks(whisper, 8000, 9000, 5000);
+  scheduleSpooks(creak, 11000, 11000, 9000);
 
   // --- Music box: simple look-ahead scheduler so notes stay on time.
   let idx = 0;

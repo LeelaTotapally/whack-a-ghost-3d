@@ -220,6 +220,7 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 1. EVERY so often (first flight 12 to 22 seconds into the Round, then every 16 to 28 seconds, never in the last 4 seconds), THE Witch SHALL fly across the top of the Scene on a broomstick, crossing once in about 2.3 seconds.
 2. WHEN the Witch is whacked, THE Game SHALL add 10 points (before any doubling) and the Witch SHALL disappear.
 3. THE Witch SHALL be an extra bonus character. Ghosts SHALL remain the main game.
+4. THE Witch MAY cast a curse during her flight (see Requirement 28).
 
 ### Requirement 21: Combo streak
 
@@ -261,14 +262,62 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 
 1. AT the start of a Round, THE Scene SHALL be a calm night: a pale moon, light fog and slow ambient music.
 2. AROUND the halfway point, THE fog SHALL be visibly thicker, THE moon SHALL have started turning red, and THE music SHALL have picked up speed.
-3. IN the last 10 seconds, THE moon SHALL be blood-red, THE fog SHALL be thick, THE music SHALL be fast and tense, and lightning SHALL be more frequent (about every 5 to 10 seconds).
+3. IN the last 10 seconds, THE moon SHALL be blood-red, THE fog SHALL be thick, THE music SHALL be fast and tense, and lightning SHALL be more frequent (see Requirement 27).
 4. THE changes SHALL build gradually and smoothly during the Round, and SHALL start again from calm when a new Round starts.
 5. THE moon SHALL be visible on screen as a disc that fades from pale to blood-red, and the moonlight, sky and fog SHALL take on a red tint as it does.
 6. AS tension rises, THE ambient audio SHALL also get louder wind, more frequent distant thunder, an uneasy low drone and clashing notes.
 7. WHILE paused, THE atmosphere SHALL stay where it is.
 8. THE changes SHALL affect only atmosphere. Gameplay, scoring, pace and controls SHALL NOT change. THE Scene SHALL stay readable even at full tension.
 
-### Requirement 25: Core game unchanged
+### Requirement 25: Haunted house
+
+**User story:** As a player, I want something creepy watching from the background, so that the graveyard feels haunted.
+
+#### Acceptance criteria
+
+1. THE Scene SHALL show a dark house silhouette (main block, roof, crooked tower and chimney) in the background behind the graves.
+2. ONE window of the house SHALL glow dimly with a warm light, and SHALL flicker, with the light now and then nearly dying out.
+3. EVERY so often (about every 12 to 26 seconds), A shadowy figure SHALL walk past the window, pausing briefly in the middle.
+4. THE window glow SHALL stay visible through thick fog. THE house SHALL NOT block or interfere with any gameplay target.
+5. WHILE paused, THE window flicker and the figure SHALL freeze with the rest of the Scene.
+
+### Requirement 26: Whispers and creaks
+
+**User story:** As a player, I want eerie house sounds under the music, so that the night feels haunted.
+
+#### Acceptance criteria
+
+1. THE ambient audio SHALL also include faint, breathy whispers and old-house creaking sounds, layered quietly under the wind and music-box loop.
+2. THE whispers and creaks SHALL come at random intervals and from random sides, and SHALL come a little more often as tension rises.
+3. THE whispers and creaks SHALL be generated with WebAudio and SHALL stay quieter than the effect sounds.
+4. WHEN the player mutes sound, THE whispers and creaks SHALL be silenced along with all other audio, and SHALL return on unmute.
+
+### Requirement 27: Stormy finale
+
+**User story:** As a player, I want the storm to build to a climax, so that the end of the round feels hair-raising.
+
+#### Acceptance criteria
+
+1. IN the last 15 seconds of a Round, THE thunder and lightning SHALL keep increasing: the gap between strikes SHALL shrink continuously as the timer runs down, from about 6 seconds at 15 seconds left to about 1.5 to 2 seconds at the end.
+2. AS the Round nears its end, THE flashes SHALL get slightly stronger and THE thunder SHALL get louder and arrive sooner after the flash.
+3. THE Game SHALL NOT start a new flash while another is still playing, so flashing stays well below 3 per second. A golden-ghost strike that lands during a flash SHALL wait until it ends.
+4. THE gameplay SHALL NOT change.
+
+### Requirement 28: Witch curse
+
+**User story:** As a player, I want the witch to be dangerous sometimes, so that she is a risk as well as a reward.
+
+#### Acceptance criteria
+
+1. WHEN the Witch flies across, SHE SHALL sometimes (about 40% of flights, and not when fewer than 8 seconds remain) cast a curse on the Round, about halfway across.
+2. THE curse SHALL be chosen at random: EITHER all ghosts move faster (about 1.6 times, including the pop-up rate) for 5 seconds, OR thick fog covers the screen for 5 seconds.
+3. WHEN a curse is cast, THE Game SHALL show a short "The witch cursed you!" message with a purple glow, say what the curse is, and play a dark sound.
+4. WHILE a curse is active, THE Game SHALL show the curse and its remaining seconds on screen, and a matching effect (a purple pulse for the speed curse, drifting fog over the screen and thicker 3D fog for the fog curse).
+5. WHEN the player whacks the Witch before she casts, THE curse SHALL NOT happen.
+6. THE curse SHALL end by itself after 5 seconds, and at the end of the Round. WHILE paused, THE curse timer SHALL freeze.
+7. THE curse SHALL NOT change scoring, and the Boss SHALL NOT be affected by the speed curse.
+
+### Requirement 29: Core game unchanged
 
 #### Acceptance criteria
 

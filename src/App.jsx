@@ -12,6 +12,7 @@ import {
   stopWitchLaugh,
   playWitchScream,
   playComboChime,
+  playCurse,
   playSparkle,
   playBossGrowl,
   playBossHit,
@@ -98,6 +99,8 @@ export default function App() {
   const [combo, setCombo] = useState({ streak: 0, active: false });
   const [boost, setBoost] = useState(0);
   const [boss, setBoss] = useState(null);
+  const [curse, setCurse] = useState(null);
+  const [curseMsg, setCurseMsg] = useState(null);
   const timersRef = useRef([]);
 
   const best = scores[0] || 0;
@@ -126,6 +129,15 @@ export default function App() {
           }
         },
         onBoss: setBoss,
+        onCurse: (c) => {
+          setCurse(c ? { type: c.type, left: c.left } : null);
+          if (c && c.started) {
+            playCurse();
+            const id = Math.random();
+            setCurseMsg({ id, type: c.type });
+            timersRef.current.push(setTimeout(() => setCurseMsg((m) => (m && m.id === id ? null : m)), 2800));
+          }
+        },
         onSpawn: ({ kind }) => {
           if (kind === 'ghost') playPop();
           else if (kind === 'golden') {
@@ -137,12 +149,12 @@ export default function App() {
           } else if (kind === 'pumpkin') playSparkle(true);
           else if (kind === 'witch') playWitchLaugh();
         },
-        onLightning: ({ golden, delay }) => {
+        onLightning: ({ golden, delay, strength }) => {
           const id = Math.random();
           setBolt({ id, golden, ...makeBolt() });
           timersRef.current.push(
             setTimeout(() => setBolt((b) => (b && b.id === id ? null : b)), 900),
-            setTimeout(() => playThunder(golden ? 1 : 0.7), delay * 1000)
+            setTimeout(() => playThunder(strength ?? (golden ? 1 : 0.7)), delay * 1000)
           );
         },
         onWhack: ({ kind, points, mult, hit, defeated, x, y, golden }) => {
@@ -214,6 +226,8 @@ export default function App() {
     startAmbience();
     setNewBest(false);
     setRank(-1);
+    setCurse(null);
+    setCurseMsg(null);
     setPops([]);
     setPhase('playing');
     gameRef.current?.start();
@@ -257,6 +271,8 @@ export default function App() {
         <div className="moon-disc blood" />
       </div>
       <div className="vignette" aria-hidden="true" />
+      <div className={`curse-fog ${curse && curse.type === 'fog' ? 'on' : ''}`} aria-hidden="true" />
+      <div className={`curse-speed ${curse && curse.type === 'speed' ? 'on' : ''}`} aria-hidden="true" />
 
       {bolt && (
         <div className="bolt-layer" aria-hidden="true" key={bolt.id}>
@@ -294,12 +310,17 @@ export default function App() {
         </div>
       )}
 
-      {phase === 'playing' && (combo.streak > 0 || boost > 0 || boss) && (
+      {phase === 'playing' && (combo.streak > 0 || boost > 0 || boss || curse) && (
         <div className="status-row" aria-live="off">
           {combo.streak > 0 && (
             <div className={`chip combo ${combo.active ? 'active' : ''}`}>
               Combo {combo.streak}
               {combo.active ? ' \u00B7 \u00D72 points!' : ' / 3'}
+            </div>
+          )}
+          {curse && (
+            <div className="chip curse">
+              Cursed {'\u00B7'} {curse.type === 'speed' ? 'faster ghosts' : 'thick fog'} {'\u00B7'} {curse.left}s
             </div>
           )}
           {boost > 0 && <div className="chip boost">Pumpkin power \u00D72 \u00B7 {boost}s</div>}
@@ -309,6 +330,13 @@ export default function App() {
               {'\u2661'.repeat(boss.max - boss.hp)}
             </div>
           )}
+        </div>
+      )}
+
+      {curseMsg && phase === 'playing' && (
+        <div className="curse-msg" key={curseMsg.id} aria-live="polite">
+          <div className="curse-title">The witch cursed you!</div>
+          <div className="curse-sub">{curseMsg.type === 'speed' ? 'The ghosts are faster!' : 'Thick fog rolls in!'}</div>
         </div>
       )}
 
