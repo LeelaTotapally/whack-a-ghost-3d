@@ -24,7 +24,8 @@ App.jsx  --- new GameScene(container, callbacks) ---> GameScene
 | --- | --- |
 | `index.html`, `src/main.jsx` | Vite entry, mounts `<App />` |
 | `src/App.jsx` | Phases, HUD, overlays, best-score persistence |
-| `src/GameScene.js` | 3D scene, game loop, spawn logic, raycast input, effects |
+| `src/GameScene.js` | 3D scene, game loop, spawn logic, raycast input, effects, pause |
+| `src/audio.js` | WebAudio sound effects and mute state |
 | `src/styles.css` | Palette variables, HUD, panels, buttons, animations |
 | `vite.config.js` | `base: './'` so the build works under a sub-path |
 | `.github/workflows/deploy.yml` | Build and publish `dist/` to GitHub Pages on push to `main` |
@@ -87,7 +88,7 @@ Progress `p = 1 - timeLeft / 60`, and each value is interpolated linearly from `
 | Rise time | 0.40 s | 0.17 s |
 | Visible time | 1.35 s | 0.55 s |
 | Sink time | 0.40 s | 0.20 s |
-| Max ghosts at once | 1 (p < 0.25), 2 (< 0.55), 3 (< 0.8), 4 |  |
+| Max ghosts at once | 1 for the first 5 s, then 2 |  |
 
 ### Golden ghost
 
@@ -127,3 +128,22 @@ CSS custom properties define the palette: `--bg #0D0B1A`, `--ink #F2EEE6`, `--gh
 - **Performance on low-end phones:** pixel ratio is capped at 2, shadow map is 1024, and geometries are shared. If frame rate suffers, disable shadows first.
 - **Visual verification:** the scene has been built but not yet visually checked in a browser. The readability of the dark palette and the camera framing should be confirmed on desktop and on a phone.
 - **Autoplay and sound:** the game has no audio, so no autoplay handling is needed.
+
+## Bats
+
+Each of the 9 slots holds a ghost group and a bat group; only one is visible, chosen at spawn (`kind: 'ghost' | 'bat'`). Bats reuse the ghost state machine, hit cylinder and raycasting. The bat is a dark sphere with ears, orange eyes and two flapping wing pivots.
+
+`_spawnTarget(d, elapsed)` decides what appears:
+
+- `elapsed < 5 s`: ghosts only, at most 1 up.
+- `elapsed >= 5 s`: ghosts up to 2, bats up to 1. A spawn is a bat with 30% chance if a bat is allowed, otherwise a ghost if under the ghost cap, otherwise nothing.
+
+Whacking a bat adds -2 to the score, clamped at 0, plays the buzz and bursts orange particles. Bats shrink away instead of fading.
+
+## Sound
+
+`src/audio.js` synthesizes every effect with oscillators and gain envelopes: pop (falling sine), chime (three rising sine notes), buzz (low filtered sawtooth and square) and game-over jingle (four descending triangle notes). The `AudioContext` is created in `unlockAudio()`, called from the Play, Play again and mute buttons, and from the whack click itself. A master gain node implements mute, and the choice is stored under `whack-a-ghost-3d:muted`. If WebAudio is unavailable, the functions do nothing.
+
+## Pause
+
+`GameScene.setPaused` sets a flag. In the loop, the frame delta is replaced by 0 while paused, and `gameTime` (used for all animation and the camera drift) stops advancing, so the timer, spawning, ghosts, bats and particles freeze in place. Pointer input is ignored while paused. Resuming just clears the flag, so nothing is reset. `App.jsx` listens for the P key during a round, shows a pause/resume button next to the mute button, and renders a full-screen "Paused - tap to resume" button while paused.

@@ -13,6 +13,8 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 - **Golden Ghost**: a rare Ghost variant worth 5 points.
 - **Round**: one 60-second play session.
 - **Best Score**: the highest final score saved in the browser.
+- **Bat**: a trap target that costs points when whacked.
+- **Warm-up**: the first 5 seconds of a Round.
 
 ## Requirements
 
@@ -38,7 +40,7 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 1. WHILE a Round is running, THE Game SHALL spawn Ghosts at randomly chosen Graves that do not already have a Ghost.
 2. WHEN a Ghost spawns, THE Ghost SHALL rise out of its Grave, stay visible for a short time, then sink back down.
 3. WHILE a Round is running, THE Game SHALL increase the pop-up speed over the Round, by shortening the spawn interval, the rise time, the visible time and the sink time.
-4. WHILE a Round is running, THE Game SHALL increase the maximum number of Ghosts visible at once as the Round progresses.
+4. DURING the first 5 seconds of a Round, THE Game SHALL show at most 1 Ghost at a time. AFTER 5 seconds, THE Game SHALL allow up to 2 Ghosts at the same time.
 5. WHEN a Round ends, THE Game SHALL stop spawning Ghosts and send any visible Ghost back down.
 
 ### Requirement 3: Whacking and scoring
@@ -120,3 +122,42 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 2. IF WebGL is not available, THEN THE Game SHALL show a message explaining that WebGL is required.
 3. THE Game SHALL build to static files that can be hosted on any static host, including GitHub Pages under a sub-path.
 4. WHEN code is pushed to `main`, THE repository workflow SHALL build the Game and publish it to GitHub Pages.
+
+### Requirement 10: Bats
+
+**User story:** As a player, I want to avoid some targets, so that I cannot just tap everything.
+
+#### Acceptance criteria
+
+1. DURING the Warm-up, THE Game SHALL NOT spawn Bats.
+2. AFTER the Warm-up, THE Game SHALL also spawn Bats at free Graves, with at most 1 Bat visible at a time, using the same rise, stay and sink motion as Ghosts.
+3. THE Bat SHALL look clearly different from a Ghost (dark body, flapping wings, orange eyes).
+4. WHEN the player whacks a Bat, THE Game SHALL subtract 2 points from the score, and the score SHALL NOT go below 0.
+5. WHEN a Bat is whacked, THE Game SHALL show a floating "-2" indicator and play a sound that differs from the Ghost sounds.
+6. WHEN a Bat is not whacked, THE Game SHALL NOT change the score.
+
+### Requirement 11: Sound
+
+**User story:** As a player, I want audio feedback, so that hits feel good and traps are obvious.
+
+#### Acceptance criteria
+
+1. WHEN a normal Ghost is whacked, THE Game SHALL play a short pop sound.
+2. WHEN a Golden Ghost is whacked, THE Game SHALL play a chime.
+3. WHEN a Bat is whacked, THE Game SHALL play a low buzz.
+4. WHEN a Round ends, THE Game SHALL play a short game-over jingle.
+5. THE Game SHALL generate all sounds with WebAudio, without audio files.
+6. THE Game SHALL start audio only after a user gesture, to satisfy browser autoplay rules.
+7. THE Game SHALL show a mute/unmute button on screen at all times, and SHALL remember the choice in `localStorage`.
+
+### Requirement 12: Pause
+
+**User story:** As a player, I want to pause the round, so that I can step away without losing progress.
+
+#### Acceptance criteria
+
+1. WHILE a Round is running, THE Game SHALL show a pause button on screen.
+2. WHEN the player presses the pause button or the P key, THE Game SHALL pause the Round.
+3. WHILE paused, THE Game SHALL freeze the timer, spawning, Ghosts, Bats and effects, and SHALL ignore clicks on the Scene.
+4. WHILE paused, THE Game SHALL show a "Paused - tap to resume" overlay.
+5. WHEN the player taps the overlay, presses the resume button or presses P, THE Game SHALL resume the Round with the timer, score and all visible targets exactly as they were.

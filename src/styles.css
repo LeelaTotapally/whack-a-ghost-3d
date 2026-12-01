@@ -261,3 +261,76 @@ body,
     animation: none;
   }
 }
+
+/* ---------- Bat penalty pop ---------- */
+.pop.bad {
+  color: var(--orange);
+  text-shadow: 0 0 12px rgba(249, 115, 22, 0.9), 0 2px 4px #000;
+}
+
+.battxt {
+  color: var(--orange);
+}
+
+/* ---------- On-screen controls (pause, mute) ---------- */
+.controls {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 30;
+  display: flex;
+  gap: 10px;
+}
+
+.icon-btn {
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  color: var(--ink);
+  background: rgba(13, 11, 26, 0.75);
+  border: 1px solid rgba(167, 139, 250, 0.4);
+  border-radius: 50%;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  transition: transform 0.12s, border-color 0.12s;
+}
+
+.icon-btn:hover {
+  transform: scale(1.08);
+  border-color: var(--orange);
+}
+
+.icon-btn:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* ---------- Pause overlay ---------- */
+.pause-overlay {
+  z-index: 20;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  background: radial-gradient(ellipse at center, rgba(13, 11, 26, 0.7), rgba(8, 6, 16, 0.92));
+}
+
+.paused-title {
+  font-size: clamp(40px, 11vw, 64px);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ghost);
+  text-shadow: 0 0 22px rgba(167, 139, 250, 0.8);
+}
+
+.paused-hint {
+  font-size: 18px;
+  color: var(--orange);
+}

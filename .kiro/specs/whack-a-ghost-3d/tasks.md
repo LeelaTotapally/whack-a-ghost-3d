@@ -60,6 +60,24 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
   - GitHub Pages workflow on push to `main`, README with setup notes
   - _Requirements: 9.3, 9.4_
 
+- [x] 10. Warm-up ramp and bats
+  - [x] 10.1 Cap ghosts at 1 for the first 5 s, then 2
+    - _Requirements: 2.4_
+  - [x] 10.2 Bat model, spawn rules (after 5 s, max 1), -2 score penalty clamped at 0
+    - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6_
+
+- [x] 11. Sound
+  - [x] 11.1 WebAudio pop, chime, buzz and game-over jingle
+    - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6_
+  - [x] 11.2 On-screen mute button with saved preference
+    - _Requirements: 11.7_
+
+- [x] 12. Pause
+  - [x] 12.1 Engine pause that freezes timer, spawns, ghosts, bats and effects
+    - _Requirements: 12.3, 12.5_
+  - [x] 12.2 Pause button, P key and "Paused - tap to resume" overlay
+    - _Requirements: 12.1, 12.2, 12.4_
+
 - [ ] 8. Manual verification in a browser
   - [ ] 8.1 Check scene readability and framing on desktop and on a phone (portrait and landscape)
     - _Requirements: 1.3, 1.5_
@@ -67,6 +85,8 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
     - _Requirements: 2.3, 3.1, 4.3, 5.4, 6.5_
   - [ ] 8.3 Confirm best score persists across a page reload
     - _Requirements: 7.1, 7.2_
+  - [ ] 8.4 Listen to all four sounds and the mute button; hit a bat; pause and resume mid-round
+    - _Requirements: 10.4, 11.1, 11.2, 11.3, 11.4, 11.7, 12.5_
 
 - [ ] 9. Publish
   - [ ] 9.1 Merge the pull request to `main`

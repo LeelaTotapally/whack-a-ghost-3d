@@ -1,5 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { GameScene, ROUND_SECONDS } from './GameScene.js';
+import {
+  unlockAudio,
+  isMuted,
+  setMuted as saveMuted,
+  playPop,
+  playChime,
+  playBuzz,
+  playGameOver,
+} from './audio.js';
 
 const BEST_KEY = 'whack-a-ghost-3d:best';
 
@@ -32,6 +41,8 @@ export default function App() {
   const [newBest, setNewBest] = useState(false);
   const [pops, setPops] = useState([]);
   const [webglError, setWebglError] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [muted, setMuted] = useState(isMuted());
 
   useEffect(() => {
     let game;
@@ -39,12 +50,18 @@ export default function App() {
       game = new GameScene(mountRef.current, {
         onScore: setScore,
         onTime: setTime,
-        onWhack: ({ points, x, y, golden }) => {
+        onPause: setPaused,
+        onWhack: ({ kind, points, x, y, golden }) => {
+          if (kind === 'bat') playBuzz();
+          else if (golden) playChime();
+          else playPop();
           const id = performance.now() + Math.random();
-          setPops((p) => [...p, { id, points, x, y, golden }]);
+          setPops((p) => [...p, { id, points, x, y, golden, bad: kind === 'bat' }]);
           setTimeout(() => setPops((p) => p.filter((q) => q.id !== id)), 800);
         },
         onEnd: (finalScore) => {
+          playGameOver();
+          setPaused(false);
           const isBest = finalScore > bestRef.current;
           if (isBest) {
             bestRef.current = finalScore;
@@ -68,11 +85,38 @@ export default function App() {
   }, []);
 
   const startGame = useCallback(() => {
+    unlockAudio();
     setNewBest(false);
     setPops([]);
     setPhase('playing');
     gameRef.current?.start();
   }, []);
+
+  const togglePause = useCallback(() => {
+    gameRef.current?.togglePause();
+  }, []);
+
+  const toggleMute = useCallback(() => {
+    unlockAudio();
+    setMuted((m) => {
+      saveMuted(!m);
+      return !m;
+    });
+  }, []);
+
+  // P toggles pause while a round is in progress.
+  useEffect(() => {
+    if (phase !== 'playing') return undefined;
+    const onKey = (e) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'p' || e.key === 'P') {
+        e.preventDefault();
+        gameRef.current?.togglePause();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [phase]);
 
   const urgent = phase === 'playing' && time <= 10;
 
@@ -109,12 +153,47 @@ export default function App() {
       {pops.map((p) => (
         <div
           key={p.id}
-          className={`pop ${p.golden ? 'gold' : ''}`}
+          className={`pop ${p.golden ? 'gold' : ''} ${p.bad ? 'bad' : ''}`}
           style={{ left: p.x, top: p.y }}
         >
-          +{p.points}
+          {p.points > 0 ? `+${p.points}` : `\u2212${-p.points}`}
         </div>
       ))}
+
+      {phase === 'playing' && paused && (
+        <button className="overlay pause-overlay" onClick={togglePause} autoFocus>
+          <span className="paused-title">Paused</span>
+          <span className="paused-hint">Paused &mdash; tap to resume</span>
+        </button>
+      )}
+
+      <div className="controls">
+        {phase === 'playing' && (
+          <button
+            className="icon-btn"
+            onClick={(e) => {
+              togglePause();
+              e.currentTarget.blur();
+            }}
+            aria-label={paused ? 'Resume (P)' : 'Pause (P)'}
+            title={paused ? 'Resume (P)' : 'Pause (P)'}
+          >
+            {paused ? '\u25B6' : '\u275A\u275A'}
+          </button>
+        )}
+        <button
+          className="icon-btn"
+          onClick={(e) => {
+            toggleMute();
+            e.currentTarget.blur();
+          }}
+          aria-label={muted ? 'Unmute' : 'Mute'}
+          aria-pressed={muted}
+          title={muted ? 'Unmute' : 'Mute'}
+        >
+          {muted ? '\u{1F507}' : '\u{1F50A}'}
+        </button>
+      </div>
 
       {phase === 'start' && !webglError && (
         <div className="overlay">
@@ -125,7 +204,8 @@ export default function App() {
             </h1>
             <p className="hint">
               Tap the ghosts as they rise from the graves. Catch the rare <b className="goldtxt">golden ghost</b> for 5
-              points. You have {ROUND_SECONDS} seconds.
+              points. Avoid the <b className="battxt">bats</b>: hitting one costs 2 points. You have {ROUND_SECONDS}{' '}
+              seconds. Press P to pause.
             </p>
             <div className="best">Best score: <b>{best}</b></div>
             <button className="btn" onClick={startGame} autoFocus>
