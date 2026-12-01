@@ -56,42 +56,40 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
   - Build job and deploy job on push to `main`, `base: '/whack-a-ghost-3d/'`, README notes
   - _Requirements: 9.3, 9.4_
 
-- [x] 8. Bats
-  - [x] 8.1 Bat model, spawn after 5 s (max 1 regular), -2 penalty clamped at 0
+- [x] 8. Witches (traps, replacing the bats)
+  - [x] 8.1 Witch model in each grave slot, spawn after 5 s (max 1 regular), no points when whacked, combo breaks, nothing happens if left alone
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5_
-  - [x] 8.2 Follow-up bat (30%) after an unwhacked ghost sinks, cap of 2 bats
+  - [x] 8.2 Follow-up witch (30%) after an unwhacked ghost sinks, cap of 2 witches
     - _Requirements: 10.6, 10.7_
 
 - [x] 9. Pause
-  - [x] 9.1 Engine pause that freezes timer, spawns, targets, witch, pumpkin and effects
+  - [x] 9.1 Engine pause that freezes timer, spawns, targets, curse, pumpkin and effects
     - _Requirements: 12.3, 12.5_
   - [x] 9.2 Pause button, P key and "Paused - tap to resume" overlay
     - _Requirements: 12.1, 12.2, 12.4_
 
 - [x] 10. Bonus characters and power-ups
-  - [x] 10.1 Witch on a broomstick: timed flights, +10, sparks, pause-safe
-    - _Requirements: 20.1, 20.2, 20.3_
-  - [x] 10.2 Combo streak: count, double at 3, break on a miss or bat, on-screen display
+  - [x] 10.1 Combo streak: count, double at 3, break on a miss or a witch, on-screen display
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 3.6_
-  - [x] 10.3 Power-up pumpkin: glow, light, sparkles, 10 s double points, countdown on screen
+  - [x] 10.2 Power-up pumpkin: glow, light, sparkles, 10 s double points, countdown on screen
     - _Requirements: 22.1, 22.2, 22.3, 22.4_
-  - [x] 10.4 Single multiplier so combo and pumpkin never stack
+  - [x] 10.3 Single multiplier so combo and pumpkin never stack
     - _Requirements: 21.5_
-  - [x] 10.5 Boss: last 10 s, 3 whacks, +15, big with red glow, sinks away at the end, hearts on screen
+  - [x] 10.4 Boss: last 10 s, 3 whacks, +15, big with red glow, sinks away at the end, hearts on screen
     - _Requirements: 23.1, 23.2, 23.3, 23.4, 23.5, 23.6_
 
 - [x] 10b. Witch curse
-  - [x] 10b.1 Curse roll per flight, cast halfway, cancelled if whacked first
-    - _Requirements: 28.1, 28.5_
-  - [x] 10b.2 Speed curse and fog curse for 5 s, pause-safe
-    - _Requirements: 28.2, 28.6, 28.7_
-  - [x] 10b.3 "The witch cursed you!" message, chip, purple and fog effects, curse sound
-    - _Requirements: 28.3, 28.4_
+  - [x] 10b.1 Whacking a witch casts a random curse, never the same twice in a row; leaving her alone does nothing
+    - _Requirements: 10.4, 10.5, 20.1, 20.7_
+  - [x] 10b.2 Three curses for 5 s: fog, faster ghosts, darkness; pause-safe, cleared at the end of the round
+    - _Requirements: 20.2, 20.5, 20.6_
+  - [x] 10b.3 "The witch cursed you!" message naming the curse, chip, purple, fog and dark effects, curse sound
+    - _Requirements: 20.3, 20.4_
 
 - [x] 11. Sound
   - [x] 11.1 Loud pop on ghost pop-up, soft "Boo!" on white whack, long echoing "Boooo!" on golden pop-up
     - _Requirements: 11.1, 11.2, 11.3_
-  - [x] 11.2 Bat buzz, witch scream-laugh and shriek
+  - [x] 11.2 Witch shrieky laugh when she pops up (stopped when whacked, paused or ended), high-pitched shriek when whacked
     - _Requirements: 11.4, 11.5_
   - [x] 11.3 Combo chime, pumpkin sparkle, boss growl, hit and fanfare, game-over jingle
     - _Requirements: 11.6, 11.7, 11.8, 11.9_
@@ -125,13 +123,13 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
     - _Requirements: 27.1, 27.2, 27.3, 27.4_
 
 - [x] 13. Logic checks
-  - Node simulation of full rounds with a mock renderer: pace, caps, bats, follow-up bats, witch, pumpkin, boss, combo and multiplier rules, the atmosphere curve (fog, moon colour, lightning rate), the finale lightning rate, the witch curse and the house figure schedule
+  - Node simulation of full rounds with a mock renderer: pace, caps, witches, follow-up witches, random curses, pumpkin, boss, combo and multiplier rules, the atmosphere curve (fog, moon colour, lightning rate), the finale lightning rate, all three curse effects and the house figure schedule
   - _Requirements: 2, 10, 20, 21, 22, 23_
 
 - [ ] 14. Manual verification in a browser
   - [ ] 14.1 Check scene readability and framing on desktop and on a phone (portrait and landscape)
     - _Requirements: 1.3, 1.5_
-  - [ ] 14.2 Play full rounds: pace feels fair at 1.2 s to 0.8 s, caps, bats and follow-up bats, combo, pumpkin, boss, witch
+  - [ ] 14.2 Play full rounds: pace feels fair at 1.2 s to 0.8 s, caps, witches and follow-up witches, combo, pumpkin, boss, curses
     - _Requirements: 2, 10, 20, 21, 22, 23_
   - [ ] 14.3 Listen to every sound and the ambience at different volumes, test mute
     - _Requirements: 11, 13_
@@ -141,7 +139,7 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
     - _Requirements: 24_
   - [ ] 14.6 Check the haunted house is visible and the window and figure look right on desktop and phone (landscape and portrait), and listen for the whispers and creaks under the music
     - _Requirements: 25, 26_
-  - [ ] 14.7 Play to the end and check the last 15 seconds feel like a building storm, and trigger the witch curse (both kinds) and read the message
+  - [ ] 14.7 Play to the end and check the last 15 seconds feel like a building storm, and whack witches until you have seen all three curses (fog, faster ghosts, darkness), read the message, and check the game stays playable in the dark
     - _Requirements: 27, 28_
   - [ ] 14.8 Confirm top scores persist across a reload
     - _Requirements: 7_

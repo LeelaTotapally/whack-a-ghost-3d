@@ -283,14 +283,15 @@ body,
   }
 }
 
-/* ---------- Bat penalty pop ---------- */
+/* ---------- Red pop text (boss hit) ---------- */
 .pop.bad {
   color: var(--orange);
   text-shadow: 0 0 12px rgba(249, 115, 22, 0.9), 0 2px 4px #000;
 }
 
-.battxt {
-  color: var(--orange);
+.witchtxt {
+  color: #c4b5fd;
+  text-shadow: 0 0 8px rgba(139, 92, 246, 0.8);
 }
 
 /* ---------- On-screen controls (pause, mute) ---------- */
@@ -718,4 +719,17 @@ body,
   .curse-speed.on {
     animation: none;
   }
+}
+
+.curse-dark {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  background: radial-gradient(ellipse at center, rgba(2, 1, 8, 0.5) 0%, rgba(2, 1, 8, 0.88) 100%);
+}
+
+.curse-dark.on {
+  opacity: 1;
 }

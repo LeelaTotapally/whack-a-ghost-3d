@@ -41,9 +41,9 @@ App.jsx  --- new GameScene(container, callbacks) ---> GameScene
 
 ## Targets and the slot system
 
-Each Grave has one **slot**: a root group at the grave that holds a ghost group (body, glowing eyes with halos, mouth, crown), a bat group and an invisible hit cylinder. A slot holds at most one target at a time. The root sits below the opaque ground when idle, so a target "rises out of the hole" without clipping planes.
+Each Grave has one **slot**: a root group at the grave that holds a ghost group (body, glowing eyes with halos, mouth, crown), a witch group and an invisible hit cylinder. A slot holds at most one target at a time. The root sits below the opaque ground when idle, so a target "rises out of the hole" without clipping planes.
 
-`kind` says what the slot holds: `ghost` (white or golden), `bat`, `pumpkin` or `boss`. The pumpkin and the boss's red glow sprite are single shared objects that are attached to the chosen slot's root while in use and detached on reset.
+`kind` says what the slot holds: `ghost` (white or golden), `witch`, `pumpkin` or `boss`. The pumpkin and the boss's red glow sprite are single shared objects that are attached to the chosen slot's root while in use and detached on reset.
 
 ### State machine
 
@@ -59,7 +59,7 @@ idle --spawn--> rising --> up --> sinking --> idle
 | `rising` | `y` eases out from the slot's hidden depth to up over `rise` seconds |
 | `up` | Bob and sway for `stay` seconds (the boss stays forever) |
 | `sinking` | `y` eases in from its current height to hidden over `sink` seconds |
-| `popping` | Scale up and fade (ghosts, boss), or shrink (bats, pumpkin), then reset |
+| `popping` | Scale up and fade (ghosts, boss), or shrink (witches, pumpkin), then reset |
 
 Only `rising`, `up` and `sinking` slots can be hit. The boss uses a deeper hidden depth because it is about twice as big.
 
@@ -69,8 +69,8 @@ Only `rising`, `up` and `sinking` slots can be hit. The boss uses a deeper hidde
 
 1. `dt = min(frameDelta, 0.1)`, set to 0 while paused. `gameTime` only advances when dt does, and drives every animation, so a pause freezes everything.
 2. While running: subtract dt from `timeLeft`, call `onTime` when the whole second changes, end the round at 0.
-3. Timers count down for spawns, the witch, the pumpkin and the boost. The boss spawns once when 10 s or less remain, as soon as a slot is free.
-4. Update slots, witch, power-up glow, particles, ectoplasm and atmosphere, then render.
+3. Timers count down for spawns, the curse, the pumpkin and the boost. The boss spawns once when 10 s or less remain, as soon as a slot is free.
+4. Update slots, power-up glow, particles, ectoplasm and atmosphere, then render.
 
 ### Pace
 
@@ -89,14 +89,14 @@ The up-time is split 25% rising, 50% fully visible and 25% sinking. Each spawn g
 `_spawnTarget` runs at each spawn tick:
 
 - Before 5 s: a ghost only, if fewer than 1 is up.
-- After 5 s: with 30% chance a bat if fewer than 1 regular bat is up. Otherwise a ghost if fewer than 2 are up, otherwise a bat if allowed, otherwise nothing.
+- After 5 s: with 30% chance a witch if fewer than 1 regular witch is up. Otherwise a ghost if fewer than 2 are up, otherwise a witch if allowed, otherwise nothing.
 - A ghost is golden with 8% chance. A golden spawn also triggers a gold lightning flash and thunder.
 
-**Follow-up bat:** when a normal or golden ghost finishes sinking unwhacked, `_revengeBat` runs. After the warm-up, while the round is running and not paused, it has a 30% chance to spawn a bat in the same slot straight away, if fewer than 2 bats are up. Whacked ghosts, bosses and the end of the round never trigger it.
+**Follow-up witch:** when a normal or golden ghost finishes sinking unwhacked, `_revengeWitch` runs. After the warm-up, while the round is running and not paused, it has a 30% chance to spawn a witch in the same slot straight away, if fewer than 2 witches are up. Whacked ghosts, bosses and the end of the round never trigger it.
 
-## Bonus characters
+## Witches, the pumpkin and the boss
 
-- **Witch:** a small broomstick witch (robe, head, hat, broom, green glow) with a large invisible hit sphere. A flight crosses the scene along `z = -1` at `y` about 3.1 to 3.8 with a gentle bob, in 2.3 s, trailing green and purple sparks. First flight 12 to 22 s in, then every 16 to 28 s, never in the last 4 s. The timer only counts while the round runs and is not paused. At the start of a flight she may be given a curse (see Witch curse).
+- **Witch (trap):** the witch group in each slot shows a green-faced witch with a pointed hat, purple robe, a broom and a green glow. She pops up like a ghost (same timing, after the warm-up). There is no flying witch any more.
 - **Power-up pumpkin:** the jack-o'-lantern model with a big gold halo, a dedicated scene point light that follows it (intensity 0 when none is up) and rising sparkles. First one 14 to 24 s in, then every 20 to 32 s, never in the last 12 s or while the boost is active. It stays 1.6x as long as a ghost. Whacking it sets `boostLeft = 10` (a re-whack restarts it) and reports whole seconds through `onBoost`.
 - **Boss:** one per round, at the last 10 s, in the center slot if free. Scale 2.1, red-glowing body material, red eyes and halo, a red glow sprite. `hp = 3`. Each of the first two whacks swells and shakes it and reports `onBoss({hp})`. The third pops it for 15 points. It never sinks on its own. When the round ends it sinks away with no points.
 
@@ -108,16 +108,15 @@ The up-time is split 25% rising, 50% fully visible and 25% sinking. Each spawn g
 | --- | --- |
 | White ghost | +1 |
 | Golden ghost | +5 |
-| Witch | +10 |
 | Boss (third hit) | +15 |
 | Pumpkin | 0 (starts the boost) |
-| Bat | -2 (never doubled, score clamps at 0) |
+| Witch | 0 (breaks the combo and casts a curse) |
 
-**Combo:** `streak` goes up on each white or golden ghost whack and the multiplier is evaluated after the increment, so the third whack is already doubled and fires `onCombo({activated})` once. It resets to 0 on a bat hit or any click that hits nothing (including a missed witch), and at the start and end of a round. Pumpkin, witch and boss whacks do not change it.
+**Combo:** `streak` goes up on each white or golden ghost whack and the multiplier is evaluated after the increment, so the third whack is already doubled and fires `onCombo({activated})` once. It resets to 0 when a witch is whacked or on any click that hits nothing, and at the start and end of a round. Pumpkin and boss whacks do not change it.
 
 ## Input
 
-A `pointerdown` listener on the canvas converts the event to normalized device coordinates and raycasts against the hit areas of live slots and the witch. The nearest hit is whacked, otherwise the combo breaks. Input is ignored when the round is not running or is paused. The canvas uses `touch-action: none`. The normal cursor is used everywhere.
+A `pointerdown` listener on the canvas converts the event to normalized device coordinates and raycasts against the hit areas of live slots. The nearest hit is whacked, otherwise the combo breaks. Input is ignored when the round is not running or is paused. The canvas uses `touch-action: none`. The normal cursor is used everywhere.
 
 ## React UI
 
@@ -145,8 +144,7 @@ All sounds are synthesized with oscillators, noise and gain envelopes, and go th
 | White ghost "Boo!" | Sawtooth through two "oo" formant filters (310 and 820 Hz), pitch 235 to 175 Hz, 0.34 s, soft, with a breath of noise |
 | Golden "Boooo!" | Same voice at 330 to 185 Hz for 1.5 s with vibrato and an octave layer, sent through a feedback delay (echo, 0.28 s) |
 | Golden whack | Two short bright sine notes |
-| Bat buzz | Low filtered sawtooth and square |
-| Witch shrieky cackle | About 2.3 s, matching the flight: 17 wobbling band-passed sawtooth "hee" notes, a shrieking swell every fourth note and a long shriek at the end. All notes go through one bus that is faded out when she is whacked, the game pauses or the round ends |
+| Witch shrieky laugh (when she pops up) | About 1.1 s, about as long as she stays up: wobbling band-passed sawtooth "hee" notes, a shrieking swell every fourth note and a longer shriek at the end. All notes go through one bus that is faded out when she is whacked, the game pauses or the round ends |
 | Witch scream (when whacked) | A sung "ah" through three formant filters that jumps up (900 to 2000 Hz) then wails down (2000 to 760 Hz) with vibrato, plus a piercing sawtooth layer and a noise rasp, about 1 s |
 | Combo chime | Four rising sine notes with a triangle octave |
 | Pumpkin sparkle | A quick rising sweep plus random high twinkles (quiet version on pop-up) |
@@ -159,7 +157,9 @@ All sounds are synthesized with oscillators, noise and gain envelopes, and go th
 
 **Whispers and creaks:** `whisper()` plays white noise through two moving band-pass filters that glide between vowel positions on each of 3 to 5 syllables, plus a quiet high band-pass for the breathy "sss". `creak()` plays a low sawtooth (70 to 130 Hz) whose pitch and loudness follow random jittery curves (stick-slip), through a sharp resonance at 400 to 900 Hz. Both are panned to a random side, go through the ambience bus (so mute covers them) and repeat at random gaps (whispers every 8 to 17 s, creaks every 11 to 22 s, up to 50% shorter at full tension).
 
-**Curse sound:** a falling sawtooth, a rising triangle and a noise swoosh. It goes through one fading-in bus into the master gain, starts on the first Play press and stops on unmount.
+**Curse sound:** a falling sawtooth, a rising triangle and a noise swoosh, played when a curse is cast.
+
+All ambience (wind, thunder, music, whispers, creaks) goes through one fading-in bus into the master gain, starts on the first Play press and stops on unmount.
 
 ## Atmosphere
 
@@ -183,7 +183,7 @@ All sounds are synthesized with oscillators, noise and gain envelopes, and go th
 
   The camera looks down at the ground, so the 3D moon is off screen. The engine reports `onAtmosphere({tension, red})`, and React sets the CSS variables `--tension` and `--red` on the app root (no re-render). A DOM moon disc (pale and blood layers cross-faded by `--red`) sits top-left, and a red vignette fades in with `--tension`. The same callback calls `setAmbienceTension(tension)` in `audio.js`, which changes the music tempo, wind and thunder, and fades in the drone. The 3D moon mesh and glow are also tinted for consistency.
 - **Lightning:** a countdown on `gameTime` (14 to 30 s) starts a flash (two quick pulses then a decay) that adds light and tints the background and fog. `onLightning({golden, delay})` makes React draw a random SVG bolt and play thunder after `delay`. With `prefers-reduced-motion` the 3D flash is scaled to 30%.
-- **Ghost eyes and ectoplasm:** per-ghost eye and halo materials, placed on the head surface. On a whack, 11 additive green sprites spawn in a column and fade over about 1.5 s, plus a puddle that fades over 2.2 s. Bats and pumpkins leave none.
+- **Ghost eyes and ectoplasm:** per-ghost eye and halo materials, placed on the head surface. On a whack, 11 additive green sprites spawn in a column and fade over about 1.5 s, plus a puddle that fades over 2.2 s. Witches and pumpkins leave none.
 - **UI font:** `@fontsource/creepster` is imported in `main.jsx`. The timer turns `#e11d2e` and pulses when fewer than 10 seconds remain.
 
 ## Haunted house
@@ -196,15 +196,16 @@ All sounds are synthesized with oscillators, noise and gain envelopes, and go th
 
 ## Witch curse
 
-A flight rolls a 40% chance of a curse when she spawns (never with fewer than 8 s left), with a 50/50 pick of `speed` or `fog`. About 45% of the way across, `_castCurse` sets `curse = { type, left: 5 }` and calls `onCurse({type, left, started: true})`. If she is whacked first, the curse never happens. The countdown runs on game time, reports each whole second through `onCurse`, and ends with `onCurse(null)`. It also ends when a new round starts or the round ends.
+Whacking a witch slot calls `_castRandomCurse`: it picks one of `fog`, `speed` or `dark`, excluding the last one cast (stored in `lastCurse`, kept across rounds, so the same curse never comes twice in a row), and calls `_castCurse`. That sets `curse = { type, left: 5 }` and reports `onCurse({type, left, started: true})`. Whacking the witch also breaks the combo and gives no points. If a witch sinks back down unwhacked, `_castCurse` is never called. The countdown runs on game time (so a pause freezes it), reports each whole second through `onCurse`, and ends with `onCurse(null)`. A new curse replaces the running one. A new round and the end of a round also clear it.
 
-- **Speed:** `_speedMul()` is 1.6 while the curse is on. It scales each non-boss slot's animation clock and the spawn timer, so ghosts, bats and the pumpkin rise, stay and sink faster and pop up more often.
 - **Fog:** `curseFogK` eases toward 1, and the fog density blends from the tension-based value to 0.075.
-- **UI:** a 2.8 s message "The witch cursed you!" in a purple glow with a line saying what the curse is, a purple chip with the seconds left, a purple pulsing inner glow for the speed curse, and a drifting fog overlay for the fog curse. `playCurse()` plays a dark swoosh.
+- **Speed:** `_speedMul()` is 1.6 while the curse is on. It scales each non-boss slot's animation clock and the spawn timer, so ghosts, witches and the pumpkin rise, stay and sink faster and pop up more often.
+- **Darkness:** `darkK` eases toward 1 and `lightK` falls to 0.12. It multiplies the moonlight, the hemisphere light, the green glow light, the lantern and power-up lights, and it darkens the background and fog colour. Lightning flashes are added on top, so storms still flash. Ghost bodies, eyes and the window glow are emissive or unlit, so they stay readable. A dark vignette overlay is shown in the UI as well.
+- **UI:** a 2.8 s message "The witch cursed you!" in a purple glow with the curse name below it ("Fog!", "Faster ghosts!" or "Darkness!"), a purple chip with the seconds left, a purple pulsing inner glow for the speed curse, a drifting fog overlay for the fog curse and a dark overlay for darkness. `playCurse()` plays a dark swoosh.
 
 ## Pause
 
-`setPaused` sets a flag. The loop replaces dt with 0 and `gameTime` stops, so the timer, spawns, targets, witch, pumpkin, particles and lightning freeze in place. Input is ignored, and the ambience keeps playing. Resuming clears the flag, so nothing is reset. `App.jsx` listens for P during a round and renders the "Paused - tap to resume" button overlay.
+`setPaused` sets a flag. The loop replaces dt with 0 and `gameTime` stops, so the timer, spawns, targets, curse, pumpkin, particles and lightning freeze in place. Input is ignored, and the ambience keeps playing. Resuming clears the flag, so nothing is reset. `App.jsx` listens for P during a round and renders the "Paused - tap to resume" button overlay.
 
 ## Deployment
 
@@ -212,6 +213,6 @@ A flight rolls a 40% chance of a curse when she spawns (never with fewer than 8 
 
 ## Risks and notes
 
-- **Not yet verified visually or by ear:** the scene and sounds have not been checked in a real browser. The rules (pace, caps, bats, combo, pumpkin, boss, witch, scoring) were checked with a Node simulation that runs the real game loop with a mock renderer.
+- **Not yet verified visually or by ear:** the scene and sounds have not been checked in a real browser. The rules (pace, caps, witches, curses, combo, pumpkin, boss, scoring) were checked with a Node simulation that runs the real game loop with a mock renderer.
 - **Pace:** with ghosts up for 0.8 to 1.2 s, tap targets on small phones may feel tight. Tune `difficulty()` if needed.
 - **Performance on low-end phones:** pixel ratio is capped at 2, shadow map is 1024, geometries are shared. If frame rate suffers, disable shadows first.
