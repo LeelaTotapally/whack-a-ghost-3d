@@ -78,6 +78,22 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
   - [x] 12.2 Pause button, P key and "Paused - tap to resume" overlay
     - _Requirements: 12.1, 12.2, 12.4_
 
+- [x] 13. Atmosphere upgrades
+  - [x] 13.1 Ambient wind, distant thunder and music box, covered by mute
+    - _Requirements: 13.1, 13.2, 13.3_
+  - [x] 13.2 Flickering moonlight and random lightning with bolt overlay and thunder
+    - _Requirements: 14.1, 14.2, 14.3, 14.4_
+  - [x] 13.3 Jack-o'-lanterns and dead trees
+    - _Requirements: 15.1, 15.2_
+  - [x] 13.4 Glowing ghost eyes and ectoplasm trail
+    - _Requirements: 16.1, 16.2_
+  - [x] 13.5 Creepster font and blood-red pulsing timer
+    - _Requirements: 5.3, 17.1_
+  - [x] 13.6 Golden ghost lightning entrance
+    - _Requirements: 18.1_
+  - [x] 13.7 Gravestone epitaphs
+    - _Requirements: 19.1, 19.2_
+
 - [ ] 8. Manual verification in a browser
   - [ ] 8.1 Check scene readability and framing on desktop and on a phone (portrait and landscape)
     - _Requirements: 1.3, 1.5_
@@ -87,6 +103,8 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
     - _Requirements: 7.1, 7.2_
   - [ ] 8.4 Listen to all four sounds and the mute button; hit a bat; pause and resume mid-round
     - _Requirements: 10.4, 11.1, 11.2, 11.3, 11.4, 11.7, 12.5_
+  - [ ] 8.5 Check the atmosphere: ambience loudness and mute, flicker still readable, lightning, golden entrance, epitaphs legible, lantern glow, ectoplasm trail
+    - _Requirements: 13 to 19_
 
 - [ ] 9. Publish
   - [ ] 9.1 Merge the pull request to `main`
