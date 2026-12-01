@@ -25,7 +25,7 @@ App.jsx  --- new GameScene(container, callbacks) ---> GameScene
 | `index.html`, `src/main.jsx` | Vite entry, mounts `<App />` |
 | `src/App.jsx` | Phases, HUD, overlays, best-score persistence |
 | `src/GameScene.js` | 3D scene, game loop, spawn logic, raycast input, effects, pause |
-| `src/audio.js` | WebAudio sound effects and mute state |
+| `src/audio.js` | WebAudio sound effects, ambience (wind, thunder, music box) and mute state |
 | `src/styles.css` | Palette variables, HUD, panels, buttons, animations |
 | `vite.config.js` | `base: './'` so the build works under a sub-path |
 | `.github/workflows/deploy.yml` | Build and publish `dist/` to GitHub Pages on push to `main` |
@@ -147,3 +147,18 @@ Whacking a bat adds -2 to the score, clamped at 0, plays the buzz and bursts ora
 ## Pause
 
 `GameScene.setPaused` sets a flag. In the loop, the frame delta is replaced by 0 while paused, and `gameTime` (used for all animation and the camera drift) stops advancing, so the timer, spawning, ghosts, bats and particles freeze in place. Pointer input is ignored while paused. Resuming just clears the flag, so nothing is reset. `App.jsx` listens for the P key during a round, shows a pause/resume button next to the mute button, and renders a full-screen "Paused - tap to resume" button while paused.
+
+## Atmosphere
+
+All of this is visual or audio polish. It does not touch spawning, scoring or timing.
+
+- **Moon flicker:** each frame `_updateAtmosphere` sets the moon intensity from a slow sine, a small fast flicker and a rare slow dip (about 1.1 to 2.0). The hemisphere light follows slightly.
+- **Lightning:** a countdown on `gameTime` (14 to 30 s between strikes) starts a flash. The flash curve is two quick pulses then an exponential decay, and it adds moon and hemisphere intensity and tints the background and fog. The engine calls `onLightning({golden, delay})`. The React layer draws a random jagged SVG bolt with a flash overlay and plays thunder after `delay` seconds. With `prefers-reduced-motion`, the 3D flash is scaled to 30%. The bolt is a screen-space overlay because the fixed gameplay camera looks down at the ground and does not show the sky.
+- **Golden entrance:** spawning a golden ghost calls the same lightning trigger with a gold tint and a 0.12 s thunder delay.
+- **Jack-o'-lanterns:** four ribbed pumpkins with unlit glowing face shapes, an additive halo sprite and a flickering point light each, turned toward the camera.
+- **Dead trees:** eight recursive trees from one shared tapered branch geometry and one material.
+- **Ghost eyes:** per-ghost eye and halo materials (halo is additive). Eyes are placed on the head surface and fade during the pop.
+- **Ectoplasm:** on a ghost whack, 11 additive green sprites spawn in a column from the ghost's head to the ground with staggered delays. They drift down, grow and fade over about 1.5 s. A flat puddle fades over 2.2 s. Bats leave none.
+- **Epitaphs:** `makeEpitaphTexture` draws engraved-looking text on a canvas texture. Slabs get a text plane, and cross graves get a small plaque with the text plane on it.
+- **Ambience** (`audio.js`): two looping noise sources through slowly sweeping band-pass filters (wind and a thin howl, with gust modulation), a timer for quiet thunder every 14 to 30 s, and a look-ahead scheduler playing an A-minor music-box melody with slightly detuned notes. Everything goes through one fade-in bus into the master gain, so mute covers it. It starts on the first Play press and stops on unmount.
+- **UI font:** `@fontsource/creepster` is imported in `main.jsx`, so the font is bundled. The timer turns blood-red (`#e11d2e`) and pulses with a scale and glow animation when fewer than 10 seconds remain.

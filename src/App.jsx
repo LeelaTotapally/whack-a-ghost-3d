@@ -8,6 +8,9 @@ import {
   playChime,
   playBuzz,
   playGameOver,
+  playThunder,
+  startAmbience,
+  stopAmbience,
 } from './audio.js';
 
 const BEST_KEY = 'whack-a-ghost-3d:best';
@@ -29,6 +32,34 @@ function saveBest(v) {
   }
 }
 
+/** A random jagged bolt from the top of the screen, in a 100x100 viewBox. */
+function makeBolt() {
+  let x = 12 + Math.random() * 76;
+  let y = 0;
+  const pts = [[x, y]];
+  const branch = [];
+  const steps = 9;
+  const branchAt = 3 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < steps; i++) {
+    x += (Math.random() - 0.5) * 12;
+    y += 4.5 + Math.random() * 3;
+    pts.push([x, y]);
+    if (i === branchAt) {
+      let bx = x;
+      let by = y;
+      branch.push([bx, by]);
+      const dir = Math.random() < 0.5 ? -1 : 1;
+      for (let j = 0; j < 3; j++) {
+        bx += dir * (3 + Math.random() * 5);
+        by += 3 + Math.random() * 3;
+        branch.push([bx, by]);
+      }
+    }
+  }
+  const toStr = (a) => a.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' ');
+  return { main: toStr(pts), branch: branch.length ? toStr(branch) : null };
+}
+
 export default function App() {
   const mountRef = useRef(null);
   const gameRef = useRef(null);
@@ -43,6 +74,8 @@ export default function App() {
   const [webglError, setWebglError] = useState(false);
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(isMuted());
+  const [bolt, setBolt] = useState(null);
+  const timersRef = useRef([]);
 
   useEffect(() => {
     let game;
@@ -51,6 +84,14 @@ export default function App() {
         onScore: setScore,
         onTime: setTime,
         onPause: setPaused,
+        onLightning: ({ golden, delay }) => {
+          const id = Math.random();
+          setBolt({ id, golden, ...makeBolt() });
+          timersRef.current.push(
+            setTimeout(() => setBolt((b) => (b && b.id === id ? null : b)), 900),
+            setTimeout(() => playThunder(golden ? 1 : 0.7), delay * 1000)
+          );
+        },
         onWhack: ({ kind, points, x, y, golden }) => {
           if (kind === 'bat') playBuzz();
           else if (golden) playChime();
@@ -79,6 +120,8 @@ export default function App() {
     }
     gameRef.current = game;
     return () => {
+      timersRef.current.forEach(clearTimeout);
+      stopAmbience();
       game.dispose();
       gameRef.current = null;
     };
@@ -86,6 +129,7 @@ export default function App() {
 
   const startGame = useCallback(() => {
     unlockAudio();
+    startAmbience();
     setNewBest(false);
     setPops([]);
     setPhase('playing');
@@ -118,11 +162,21 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [phase]);
 
-  const urgent = phase === 'playing' && time <= 10;
+  const urgent = phase === 'playing' && time < 10;
 
   return (
     <div className="app">
       <div className="stage" ref={mountRef} />
+
+      {bolt && (
+        <div className="bolt-layer" aria-hidden="true" key={bolt.id}>
+          <div className={`bolt-flash ${bolt.golden ? 'golden' : ''}`} />
+          <svg className={`bolt-svg ${bolt.golden ? 'golden' : ''}`} viewBox="0 0 100 100" preserveAspectRatio="none">
+            <polyline points={bolt.main} />
+            {bolt.branch && <polyline points={bolt.branch} />}
+          </svg>
+        </div>
+      )}
 
       {webglError && (
         <div className="overlay">

@@ -9,6 +9,7 @@ const GOLDEN_POINTS = 5;
 const NORMAL_POINTS = 1;
 const NORMAL_OPACITY = 0.93;
 const GOLD_OPACITY = 0.97;
+const EYE_HALO_OPACITY = 0.4;
 
 // Warm-up: for the first seconds only one ghost is up and no bats appear.
 export const WARMUP_SECONDS = 5;
@@ -55,6 +56,145 @@ function buildGhostGeometry() {
     pts.push(new THREE.Vector2(Math.cos(a) * r, bodyH * 0.55 + Math.sin(a) * r * 0.95));
   }
   return new THREE.LatheGeometry(pts, 24);
+}
+
+const EPITAPHS = [
+  'RIP',
+  'HERE LIES\nAL B. BACK',
+  'I TOLD YOU\nI WAS SICK',
+  'GONE TO\nGET SNACKS',
+  'HERE LIES\nANNE T. DOTE',
+  'OUT OF\nOFFICE\nFOREVER',
+  'SEE YOU AT\nMIDNIGHT',
+  'BOO!',
+  'WHACK ME\nIF YOU CAN',
+];
+
+/** Engraved-looking text on a transparent canvas, used as a texture on headstones. */
+function makeEpitaphTexture(text, aspect) {
+  const w = 512;
+  const h = Math.round(w / aspect);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const c = canvas.getContext('2d');
+  const lines = text.split('\n');
+  const fontFor = (px) => `italic 700 ${px}px Georgia, 'Times New Roman', serif`;
+  let size = Math.min(150, (h * 0.8) / (lines.length * 1.2));
+  c.font = fontFor(size);
+  const widest = Math.max(...lines.map((l) => c.measureText(l).width));
+  if (widest > w * 0.88) size *= (w * 0.88) / widest;
+  c.font = fontFor(size);
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  const lineH = size * 1.2;
+  const y0 = h / 2 - ((lines.length - 1) * lineH) / 2;
+  lines.forEach((line, i) => {
+    const y = y0 + i * lineH;
+    c.fillStyle = 'rgba(255,255,255,0.28)'; // lit lower edge of the carving
+    c.fillText(line, w / 2 + 2, y + 2);
+    c.fillStyle = 'rgba(28,30,42,0.92)';
+    c.fillText(line, w / 2, y);
+  });
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/** Soft round glow used for ectoplasm puffs and lantern halos. */
+function makeGlowTexture() {
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const c = canvas.getContext('2d');
+  const g = c.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, size, size);
+  return new THREE.CanvasTexture(canvas);
+}
+
+/** A glowing jack-o'-lantern with a flickering light inside. */
+function buildPumpkin(glowTex) {
+  const group = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: 0xf97316,
+    emissive: 0xc2410c,
+    emissiveIntensity: 0.5,
+    roughness: 0.7,
+  });
+  const geo = new THREE.SphereGeometry(0.5, 28, 18);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    const rib = 1 + 0.06 * Math.cos(Math.atan2(z, x) * 10); // vertical ribs
+    pos.setX(i, x * rib);
+    pos.setZ(i, z * rib);
+  }
+  geo.computeVertexNormals();
+  const body = new THREE.Mesh(geo, bodyMat);
+  body.scale.y = 0.82;
+  body.castShadow = true;
+  group.add(body);
+
+  const stem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.05, 0.085, 0.2, 7),
+    new THREE.MeshStandardMaterial({ color: 0x3f5a1e, roughness: 1 })
+  );
+  stem.position.set(0.03, 0.46, 0);
+  stem.rotation.z = -0.25;
+  group.add(stem);
+
+  // Carved face: bright, unlit shapes that read as light shining out.
+  const faceMat = new THREE.MeshBasicMaterial({ color: 0xffd36a, side: THREE.DoubleSide });
+  const poly = (pts) => {
+    const sh = new THREE.Shape();
+    pts.forEach(([x, y], i) => (i ? sh.lineTo(x, y) : sh.moveTo(x, y)));
+    sh.closePath();
+    return new THREE.ShapeGeometry(sh);
+  };
+  const eyeGeo = poly([[-0.075, -0.06], [0.075, -0.06], [0, 0.09]]);
+  const eyeL = new THREE.Mesh(eyeGeo, faceMat);
+  eyeL.position.set(-0.17, 0.1, 0.468);
+  eyeL.rotation.z = 0.12;
+  const eyeR = new THREE.Mesh(eyeGeo, faceMat);
+  eyeR.position.set(0.17, 0.1, 0.468);
+  eyeR.rotation.z = -0.12;
+  const nose = new THREE.Mesh(poly([[-0.035, -0.03], [0.035, -0.03], [0, 0.04]]), faceMat);
+  nose.position.set(0, 0.0, 0.5);
+  const mouth = new THREE.Mesh(
+    poly([
+      [-0.26, -0.07], [-0.17, -0.01], [-0.09, -0.09], [0, -0.01], [0.09, -0.09],
+      [0.17, -0.01], [0.26, -0.07], [0.2, -0.19], [0.1, -0.25], [-0.1, -0.25], [-0.2, -0.19],
+    ]),
+    faceMat
+  );
+  mouth.position.set(0, -0.06, 0.465);
+  group.add(eyeL, eyeR, nose, mouth);
+
+  const halo = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: glowTex,
+      color: 0xff8a2a,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  halo.scale.set(2.6, 2.6, 1);
+  halo.position.set(0, 0.05, 0.6);
+  group.add(halo);
+
+  const light = new THREE.PointLight(0xff8a2a, 5, 7, 2);
+  light.position.set(0, 0.1, 0.7);
+  group.add(light);
+  return { group, light, halo };
 }
 
 function buildBat() {
@@ -113,7 +253,8 @@ export class GameScene {
   /**
    * @param {HTMLElement} container element the canvas is appended to
    * @param {object} cb callbacks: onScore(score), onTime(secondsLeft),
-   *   onWhack({kind, points, x, y, golden}), onEnd(finalScore), onPause(paused)
+   *   onWhack({kind, points, x, y, golden}), onEnd(finalScore), onPause(paused),
+   *   onLightning({golden, delay}) where delay is seconds until the thunder is heard
    */
   constructor(container, cb = {}) {
     this.container = container;
@@ -126,6 +267,12 @@ export class GameScene {
     this.spawnTimer = 0;
     this.paused = false;
     this.gameTime = 0; // advances only while not paused; drives all animation
+    this.nextLightning = 7 + Math.random() * 6; // seconds of game time
+    this.flashT = -1; // seconds since the current lightning started, -1 = none
+    this.flashScale = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0.3 : 1;
+    this.pumpkins = [];
+    this.goo = [];
+    this.glowTex = makeGlowTexture();
 
     this.ghosts = [];
     this.particles = [];
@@ -136,6 +283,8 @@ export class GameScene {
 
     this._initRenderer();
     this._initScene();
+    this.baseBg = new THREE.Color(0x0d0b1a);
+    this.flashCol = new THREE.Color(0x6a5fc0);
     this._buildGround();
     this._buildSky();
     this._buildGraves();
@@ -191,9 +340,11 @@ export class GameScene {
     sc.far = 35;
     moon.shadow.bias = -0.0005;
     scene.add(moon);
+    this.moon = moon;
 
     // Fill so graves/ghosts stay readable in the dark.
-    scene.add(new THREE.HemisphereLight(0x6b5fb0, 0x1a1626, 0.9));
+    this.hemi = new THREE.HemisphereLight(0x6b5fb0, 0x1a1626, 0.9);
+    scene.add(this.hemi);
 
     // A faint eerie green glow low in the scene for mood.
     const eerie = new THREE.PointLight(0x4ade80, 14, 14, 2);
@@ -327,6 +478,36 @@ export class GameScene {
         b.receiveShadow = true;
         g.add(b);
 
+        // Epitaph: text plane on the slab, or on a small plaque for the cross style.
+        const epi = EPITAPHS[i];
+        if (shape === 1) {
+          const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.56, 0.08), stoneMat);
+          plaque.position.set(0, 0.62, -0.32);
+          plaque.castShadow = true;
+          g.add(plaque);
+          const txt = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.9, 0.5),
+            new THREE.MeshStandardMaterial({
+              map: makeEpitaphTexture(epi, 0.9 / 0.5),
+              transparent: true,
+              roughness: 1,
+            })
+          );
+          txt.position.set(0, 0.62, -0.277);
+          g.add(txt);
+        } else {
+          const txt = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.1, 0.85),
+            new THREE.MeshStandardMaterial({
+              map: makeEpitaphTexture(epi, 1.1 / 0.85),
+              transparent: true,
+              roughness: 1,
+            })
+          );
+          txt.position.set(0, 0.68, -0.337);
+          g.add(txt);
+        }
+
         // dirt mound behind the stone
         const mound = new THREE.Mesh(moundGeo, darkMat);
         mound.scale.set(0.9, 0.22, 1.1);
@@ -351,31 +532,56 @@ export class GameScene {
   }
 
   _buildScenery() {
-    // A few dead trees and a rail fence give the scene depth without clutter.
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x241d2e, roughness: 1 });
-    const addTree = (x, z, s) => {
-      const t = new THREE.Group();
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12 * s, 0.22 * s, 3.4 * s, 7), trunkMat);
-      trunk.position.y = 1.7 * s;
-      trunk.castShadow = true;
-      t.add(trunk);
-      for (let i = 0; i < 4; i++) {
-        const len = (1.4 + Math.random() * 0.8) * s;
-        const br = new THREE.Mesh(new THREE.CylinderGeometry(0.03 * s, 0.09 * s, len, 5), trunkMat);
-        const side = i % 2 ? 1 : -1;
-        br.position.set(side * len * 0.35, (2.2 + i * 0.35) * s, 0);
-        br.rotation.z = -side * (0.8 + Math.random() * 0.3);
-        br.castShadow = true;
-        t.add(br);
+    // Bare dead trees around the edges, built from shared tapered branches.
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x1b1428, roughness: 1 });
+    const branchGeo = new THREE.CylinderGeometry(0.5, 1, 1, 6);
+    branchGeo.translate(0, 0.5, 0);
+    const grow = (len, thick, depth) => {
+      const node = new THREE.Group();
+      const m = new THREE.Mesh(branchGeo, trunkMat);
+      m.scale.set(thick, len, thick);
+      m.castShadow = depth >= 2;
+      node.add(m);
+      if (depth > 0) {
+        const kids = 2 + (Math.random() < 0.4 ? 1 : 0);
+        for (let k = 0; k < kids; k++) {
+          const child = grow(len * (0.6 + Math.random() * 0.18), thick * 0.58, depth - 1);
+          child.position.y = len * (0.55 + Math.random() * 0.42);
+          child.rotation.set((Math.random() - 0.5) * 0.7, Math.random() * Math.PI * 2, 0.45 + Math.random() * 0.55);
+          node.add(child);
+        }
       }
+      return node;
+    };
+    const addTree = (x, z, s, depth = 3) => {
+      const t = grow(3.3 * s, 0.2 * s, depth);
       t.position.set(x, 0, z);
+      t.rotation.y = Math.random() * Math.PI * 2;
       this.scene.add(t);
     };
-    addTree(-8.5, -4, 1.2);
-    addTree(8, -6, 1.4);
-    addTree(-6, -10, 1.6);
-    addTree(10.5, 1, 1.1);
-    addTree(5.5, -12, 1.7);
+    addTree(-8.6, -1.5, 1.2);
+    addTree(-7.4, 4.6, 1.0);
+    addTree(-10.5, -8, 1.5);
+    addTree(9.2, -2.5, 1.3);
+    addTree(8.0, 4.2, 1.0);
+    addTree(11.5, -9, 1.6);
+    addTree(-3.5, -11, 1.5, 2);
+    addTree(4.5, -12.5, 1.7, 2);
+
+    // Glowing jack-o'-lanterns near the edges, turned toward the camera.
+    [
+      [-5.6, 3.4, 1.0],
+      [5.7, 2.4, 1.25],
+      [-5.9, -3.6, 1.15],
+      [5.4, -4.8, 0.9],
+    ].forEach(([x, z, sc]) => {
+      const pk = buildPumpkin(this.glowTex);
+      pk.group.scale.setScalar(sc);
+      pk.group.position.set(x, 0.41 * sc, z);
+      pk.group.lookAt(0, pk.group.position.y, 14);
+      this.scene.add(pk.group);
+      this.pumpkins.push({ ...pk, phase: Math.random() * 10 });
+    });
 
     // Fence along the back
     const fenceMat = new THREE.MeshStandardMaterial({ color: 0x1a1824, roughness: 0.7, metalness: 0.4 });
@@ -400,7 +606,8 @@ export class GameScene {
     this.mouthGeo = new THREE.SphereGeometry(0.07, 10, 10);
     this.crownGeo = new THREE.TorusGeometry(0.28, 0.05, 8, 20);
     this.hitGeo = new THREE.CylinderGeometry(0.8, 0.8, 2.2, 10);
-    this.eyeMat = new THREE.MeshBasicMaterial({ color: 0x05060c });
+    this.mouthMat = new THREE.MeshBasicMaterial({ color: 0x05060c });
+    this.haloGeo = new THREE.SphereGeometry(0.075, 10, 10);
     this.hitMat = new THREE.MeshBasicMaterial({ visible: false });
 
     // Each ghost gets its own materials so fading one doesn't affect the rest.
@@ -437,19 +644,33 @@ export class GameScene {
       body.castShadow = true;
       ghostGroup.add(body);
 
-      const eyeL = new THREE.Mesh(this.eyeGeo, this.eyeMat);
-      eyeL.position.set(-0.17, 0.98, 0.4);
-      eyeL.scale.set(1, 1.5, 0.6);
+      // Glowing eyes: bright core plus a soft additive halo.
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x7dffb0, transparent: true });
+      const haloMat = new THREE.MeshBasicMaterial({
+        color: 0x4ade80,
+        transparent: true,
+        opacity: EYE_HALO_OPACITY,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const eyeL = new THREE.Mesh(this.eyeGeo, eyeMat);
+      eyeL.position.set(-0.17, 0.68, 0.44);
+      eyeL.scale.set(1.15, 1.7, 0.6);
       const eyeR = eyeL.clone();
       eyeR.position.x = 0.17;
-      const mouth = new THREE.Mesh(this.mouthGeo, this.eyeMat);
-      mouth.position.set(0, 0.73, 0.46);
+      const haloL = new THREE.Mesh(this.haloGeo, haloMat);
+      haloL.position.copy(eyeL.position);
+      haloL.scale.set(3, 4.2, 1.4);
+      const haloR = haloL.clone();
+      haloR.position.x = 0.17;
+      const mouth = new THREE.Mesh(this.mouthGeo, this.mouthMat);
+      mouth.position.set(0, 0.42, 0.5);
       mouth.scale.set(1.2, 1.7, 0.5);
-      ghostGroup.add(eyeL, eyeR, mouth);
+      ghostGroup.add(eyeL, eyeR, haloL, haloR, mouth);
 
       const crown = new THREE.Mesh(this.crownGeo, goldMat);
       crown.rotation.x = Math.PI / 2;
-      crown.position.y = 1.62;
+      crown.position.y = 1.08;
       crown.visible = false;
       ghostGroup.add(crown);
 
@@ -469,6 +690,8 @@ export class GameScene {
         body,
         normalMat,
         goldMat,
+        eyeMat,
+        haloMat,
         sinkFrom: UP_Y,
         crown,
         ghostGroup,
@@ -533,6 +756,8 @@ export class GameScene {
     g.root.visible = false;
     g.root.position.y = HIDDEN_Y;
     g.root.scale.setScalar(1);
+    g.eyeMat.opacity = 1;
+    g.haloMat.opacity = EYE_HALO_OPACITY;
   }
 
   /** Picks what to spawn (ghost or bat) and where, respecting the caps. */
@@ -561,6 +786,8 @@ export class GameScene {
       g.golden = Math.random() < GOLDEN_CHANCE;
       g.body.material = g.golden ? g.goldMat : g.normalMat;
       g.crown.visible = g.golden;
+      g.eyeMat.color.set(g.golden ? 0xfff0b0 : 0x7dffb0);
+      g.haloMat.color.set(g.golden ? 0xfbbf24 : 0x4ade80);
       g.dur = {
         rise: g.golden ? d.rise * 0.8 : d.rise,
         stay: g.golden ? d.stay * 0.75 : d.stay,
@@ -575,6 +802,12 @@ export class GameScene {
     g.root.visible = true;
     g.root.scale.setScalar(1);
     g.root.position.y = HIDDEN_Y;
+
+    // The golden ghost arrives with lightning and thunder.
+    if (kind === 'ghost' && g.golden) {
+      this._triggerLightning(true);
+      this.nextLightning = Math.max(this.nextLightning, 9);
+    }
   }
 
   _endRound() {
@@ -610,6 +843,7 @@ export class GameScene {
     ghost.state = 'popping';
     ghost.t = 0;
     this._burst(ghost);
+    if (ghost.kind === 'ghost') this._spawnGoo(ghost);
     this.cb.onScore?.(this.score);
     this.cb.onWhack?.({ kind: ghost.kind, points, x: sx, y: sy, golden: ghost.golden });
   }
@@ -673,6 +907,8 @@ export class GameScene {
           if (k >= 1) this._resetGhost(g);
         } else {
           g.root.scale.setScalar(1 + k * 0.35);
+          g.eyeMat.opacity = 1 - k;
+          g.haloMat.opacity = EYE_HALO_OPACITY * (1 - k);
           g.body.material.opacity = (g.golden ? GOLD_OPACITY : NORMAL_OPACITY) * (1 - k);
           if (k >= 1) {
             g.body.material.opacity = g.golden ? GOLD_OPACITY : NORMAL_OPACITY;
@@ -695,6 +931,118 @@ export class GameScene {
         pivot.rotation.z = side * (0.25 + flap);
       });
     }
+  }
+
+  /** Fading green ectoplasm that slides down the ghost's path into its grave. */
+  _spawnGoo(ghost) {
+    const base = ghost.root.position;
+    const top = Math.max(base.y + 1.2, 0.9);
+    const n = 11;
+    const color = ghost.golden ? 0xd9f99d : 0x4ade80;
+    for (let i = 0; i < n; i++) {
+      const f = i / (n - 1);
+      const mat = new THREE.SpriteMaterial({
+        map: this.glowTex,
+        color,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const sp = new THREE.Sprite(mat);
+      const size = 0.55 + Math.random() * 0.45;
+      sp.scale.set(size, size, 1);
+      sp.position.set(base.x + (Math.random() - 0.5) * 0.3, top * (1 - f) + 0.08, base.z + (Math.random() - 0.5) * 0.3);
+      sp.visible = false;
+      this.scene.add(sp);
+      this.goo.push({ obj: sp, mat, delay: f * 0.28, life: 0, max: 1.2 + Math.random() * 0.6, size, vy: -0.22, kind: 'puff' });
+    }
+    // Puddle left on the ground.
+    const pMat = new THREE.MeshBasicMaterial({
+      map: this.glowTex,
+      color,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const puddle = new THREE.Mesh(this._puddleGeo || (this._puddleGeo = new THREE.CircleGeometry(0.8, 24)), pMat);
+    puddle.rotation.x = -Math.PI / 2;
+    puddle.position.set(base.x, 0.02, base.z);
+    puddle.visible = false;
+    this.scene.add(puddle);
+    this.goo.push({ obj: puddle, mat: pMat, delay: 0.25, life: 0, max: 2.2, size: 1, vy: 0, kind: 'puddle' });
+  }
+
+  _updateGoo(dt) {
+    for (let i = this.goo.length - 1; i >= 0; i--) {
+      const gp = this.goo[i];
+      if (gp.delay > 0) {
+        gp.delay -= dt;
+        if (gp.delay > 0) continue;
+        gp.obj.visible = true;
+      }
+      gp.life += dt;
+      const k = clamp01(gp.life / gp.max);
+      const fade = Math.pow(1 - k, 1.4);
+      if (gp.kind === 'puff') {
+        gp.mat.opacity = 0.7 * fade;
+        gp.obj.position.y = Math.max(0.1, gp.obj.position.y + gp.vy * dt);
+        const sc = gp.size * (1 + k * 0.7);
+        gp.obj.scale.set(sc, sc, 1);
+      } else {
+        gp.mat.opacity = 0.8 * fade;
+        gp.obj.scale.setScalar(0.7 + k * 0.8);
+      }
+      if (k >= 1) {
+        this.scene.remove(gp.obj);
+        gp.mat.dispose();
+        this.goo.splice(i, 1);
+      }
+    }
+  }
+
+  _triggerLightning(golden) {
+    this.flashT = 0;
+    this.nextLightning = 14 + Math.random() * 16;
+    // Thunder arrives a moment after the flash; the golden entrance is nearly instant.
+    this.cb.onLightning?.({ golden, delay: golden ? 0.12 : 0.4 + Math.random() * 0.9 });
+  }
+
+  /** Moonlight flicker, pumpkin flicker and lightning flashes. */
+  _updateAtmosphere(dt, time) {
+    // Lightning timing and flash curve (two quick pulses, then a decay).
+    this.nextLightning -= dt;
+    if (this.nextLightning <= 0) this._triggerLightning(false);
+    let flash = 0;
+    if (this.flashT >= 0) {
+      this.flashT += dt;
+      const t = this.flashT;
+      if (t < 0.06) flash = 1;
+      else if (t < 0.12) flash = 0.15;
+      else if (t < 0.2) flash = 0.9;
+      else flash = 0.9 * Math.exp(-(t - 0.2) * 5);
+      if (t > 1.2) this.flashT = -1;
+    }
+    flash *= this.flashScale;
+
+    // Gentle dimming and flicker of the moon.
+    const calm = Math.sin(time * 0.6) * 0.12;
+    const flick = Math.sin(time * 11.3) * Math.sin(time * 4.1) * 0.1;
+    const dip = Math.pow(Math.max(0, Math.sin(time * 0.37 + 1.3)), 18) * 0.45; // rare, slow dim
+    this.moon.intensity = 1.9 + calm + flick - dip * 0.8 + flash * 6;
+    this.hemi.intensity = 0.8 + calm * 0.3 + flash * 2.2;
+    this.eerie.intensity = 12 + Math.sin(time * 2.3) * 2 + Math.sin(time * 7.1);
+
+    // Sky/fog brighten during a flash.
+    this.scene.background.copy(this.baseBg).lerp(this.flashCol, flash * 0.6);
+    this.scene.fog.color.copy(this.scene.background);
+
+    this.pumpkins.forEach((pk) => {
+      const f = 1 + Math.sin(time * 9 + pk.phase) * 0.12 + Math.sin(time * 23 + pk.phase * 2) * 0.08;
+      pk.light.intensity = 5 * f;
+      pk.halo.material.opacity = 0.5 * f;
+    });
   }
 
   _updateParticles(dt) {
@@ -746,9 +1094,8 @@ export class GameScene {
 
     this.ghosts.forEach((g) => this._updateGhost(g, dt, time));
     this._updateParticles(dt);
-
-    // Subtle eerie flicker
-    this.eerie.intensity = 12 + Math.sin(time * 2.3) * 2 + Math.sin(time * 7.1) * 1;
+    this._updateGoo(dt);
+    this._updateAtmosphere(dt, time);
 
     this.camera.position.set(
       this.camBase.x + Math.sin(time * 0.3) * 0.15,
@@ -783,9 +1130,13 @@ export class GameScene {
     this.scene.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
       if (o.material) {
-        (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
+          if (m.map && m.map !== this.glowTex) m.map.dispose();
+          m.dispose();
+        });
       }
     });
+    this.glowTex.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }

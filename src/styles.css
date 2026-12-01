@@ -6,6 +6,8 @@
   --gold: #fbbf24;
   --orange: #f97316;
   --green: #4ade80;
+  --blood: #e11d2e;
+  --display: 'Creepster', 'Trebuchet MS', 'Segoe UI', system-ui, cursive;
 }
 
 * {
@@ -70,24 +72,38 @@ body,
 
 .hud-value {
   display: block;
-  font-size: 30px;
-  font-weight: 700;
+  font-family: var(--display);
+  font-size: 34px;
+  letter-spacing: 0.04em;
+  font-weight: 400;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
 .timer.urgent {
-  border-color: var(--orange);
-  animation: pulse 0.8s ease-in-out infinite;
+  border-color: #b3121f;
+  background: rgba(50, 4, 10, 0.75);
+  animation: bloodpulse 0.8s ease-in-out infinite;
+}
+
+.timer.urgent .hud-label {
+  color: #f87171;
 }
 
 .timer.urgent .hud-value {
-  color: #fb923c;
+  color: var(--blood);
+  text-shadow: 0 0 12px rgba(225, 29, 46, 0.9), 0 0 2px #5a0008;
 }
 
-@keyframes pulse {
+@keyframes bloodpulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 6px rgba(190, 18, 30, 0.4);
+  }
   50% {
-    box-shadow: 0 0 18px rgba(249, 115, 22, 0.8);
+    transform: scale(1.12);
+    box-shadow: 0 0 24px rgba(225, 29, 46, 0.9);
   }
 }
 
@@ -96,15 +112,17 @@ body,
   position: absolute;
   pointer-events: none;
   transform: translate(-50%, -50%);
-  font-size: 34px;
-  font-weight: 800;
+  font-family: var(--display);
+  letter-spacing: 0.04em;
+  font-size: 38px;
+  font-weight: 400;
   color: var(--ghost);
   text-shadow: 0 0 10px rgba(167, 139, 250, 0.9), 0 2px 4px #000;
   animation: floatUp 0.8s ease-out forwards;
 }
 
 .pop.gold {
-  font-size: 48px;
+  font-size: 54px;
   color: var(--gold);
   text-shadow: 0 0 14px rgba(251, 191, 36, 0.95), 0 2px 4px #000;
 }
@@ -163,9 +181,11 @@ body,
 
 .title {
   margin: 4px 0 12px;
-  font-size: clamp(30px, 8vw, 44px);
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(38px, 10vw, 60px);
   line-height: 1.05;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.05em;
   color: var(--ghost);
   text-shadow: 0 0 18px rgba(167, 139, 250, 0.7);
 }
@@ -176,7 +196,7 @@ body,
 }
 
 .title.small {
-  font-size: clamp(26px, 7vw, 36px);
+  font-size: clamp(34px, 9vw, 48px);
 }
 
 .hint {
@@ -210,8 +230,9 @@ body,
 
 .final-score {
   margin: 2px 0 8px;
-  font-size: 84px;
-  font-weight: 800;
+  font-family: var(--display);
+  font-size: 96px;
+  font-weight: 400;
   line-height: 1;
   color: var(--ghost);
   text-shadow: 0 0 24px rgba(167, 139, 250, 0.8);
@@ -322,8 +343,9 @@ body,
 }
 
 .paused-title {
-  font-size: clamp(40px, 11vw, 64px);
-  font-weight: 800;
+  font-family: var(--display);
+  font-size: clamp(48px, 13vw, 80px);
+  font-weight: 400;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ghost);
@@ -333,4 +355,74 @@ body,
 .paused-hint {
   font-size: 18px;
   color: var(--orange);
+}
+
+/* ---------- Lightning overlay ---------- */
+.bolt-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.bolt-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 0%, rgba(225, 215, 255, 0.6), rgba(150, 130, 255, 0.14) 55%, transparent 80%);
+  animation: flash 0.8s ease-out forwards;
+}
+
+.bolt-flash.golden {
+  background: radial-gradient(ellipse at 50% 0%, rgba(255, 236, 170, 0.6), rgba(251, 191, 36, 0.14) 55%, transparent 80%);
+}
+
+.bolt-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: #f4efff;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 6px #b9a6ff) drop-shadow(0 0 16px #8b6cff);
+  animation: boltflick 0.7s linear forwards;
+}
+
+.bolt-svg polyline {
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.bolt-svg polyline:nth-child(2) {
+  stroke-width: 1.8;
+}
+
+.bolt-svg.golden {
+  stroke: #fff6d6;
+  filter: drop-shadow(0 0 6px #fbbf24) drop-shadow(0 0 16px #f59e0b);
+}
+
+@keyframes flash {
+  0% { opacity: 0; }
+  6% { opacity: 1; }
+  14% { opacity: 0.25; }
+  22% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+
+@keyframes boltflick {
+  0% { opacity: 0; }
+  5% { opacity: 1; }
+  12% { opacity: 0.15; }
+  20% { opacity: 1; }
+  55% { opacity: 0.45; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bolt-flash,
+  .bolt-svg {
+    animation-duration: 1.2s;
+    opacity: 0.35;
+  }
 }

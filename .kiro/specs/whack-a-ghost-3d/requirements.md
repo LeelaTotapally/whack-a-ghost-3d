@@ -76,7 +76,7 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 
 1. WHEN the player starts a Round, THE Game SHALL set the timer to 60 seconds and the score to 0.
 2. WHILE a Round is running, THE Game SHALL show the remaining whole seconds and the current score.
-3. WHILE 10 seconds or fewer remain, THE Game SHALL visually emphasize the timer.
+3. WHILE fewer than 10 seconds remain, THE Game SHALL turn the timer blood-red and pulse it.
 4. WHEN the timer reaches 0, THE Game SHALL end the Round.
 5. WHILE the browser tab is in the background, THE Game SHALL NOT let a long frame gap skip time off the timer (frame delta is capped).
 
@@ -161,3 +161,51 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 3. WHILE paused, THE Game SHALL freeze the timer, spawning, Ghosts, Bats and effects, and SHALL ignore clicks on the Scene.
 4. WHILE paused, THE Game SHALL show a "Paused - tap to resume" overlay.
 5. WHEN the player taps the overlay, presses the resume button or presses P, THE Game SHALL resume the Round with the timer, score and all visible targets exactly as they were.
+
+### Requirement 13: Ambient atmosphere sound
+
+**User story:** As a player, I want a quiet spooky soundscape, so that the graveyard feels alive.
+
+#### Acceptance criteria
+
+1. AFTER the player first presses Play, THE Game SHALL loop a quiet background of wind, occasional distant thunder and an eerie music-box melody.
+2. THE ambient audio SHALL be generated with WebAudio and SHALL stay quieter than the effect sounds.
+3. WHEN the player mutes sound, THE Game SHALL silence the ambient audio too, and SHALL restore it on unmute.
+
+### Requirement 14: Moonlight and lightning
+
+**User story:** As a player, I want the lighting to feel unstable, so that the scene feels haunted.
+
+#### Acceptance criteria
+
+1. THE Scene SHALL dim and flicker the moonlight gently, keeping Graves and Ghosts readable.
+2. EVERY so often (roughly every 14 to 30 seconds), THE Game SHALL flash lightning: a brief brightening of the Scene, a bolt across the sky, and a thunder sound shortly after.
+3. WHEN the user prefers reduced motion, THE Game SHALL reduce the strength of the flashes.
+4. WHILE paused, THE lightning schedule SHALL freeze with the rest of the Round.
+
+### Requirement 15: Scene dressing
+
+1. THE Scene SHALL include glowing jack-o'-lanterns with flickering light near the edges of the graveyard.
+2. THE Scene SHALL include bare, branching dead trees around the edges.
+
+### Requirement 16: Ghost effects
+
+1. Ghosts SHALL have glowing eyes (green for normal Ghosts, gold-white for the Golden Ghost).
+2. WHEN a Ghost is whacked, THE Game SHALL leave a fading green ectoplasm trail from the Ghost's position down into its Grave, plus a fading puddle on the ground.
+
+### Requirement 17: Spooky UI
+
+1. THE title, score, timer and final score SHALL use a creepy display font (Creepster), bundled with the app so it works offline.
+
+### Requirement 18: Golden ghost entrance
+
+1. WHEN a Golden Ghost spawns, THE Game SHALL trigger a lightning flash and thunder roll with a golden tint.
+
+### Requirement 19: Gravestone epitaphs
+
+1. EACH Grave SHALL show a short funny-creepy inscription, such as "RIP" and "HERE LIES AL B. BACK".
+2. THE inscriptions SHALL stay readable on every headstone style, using a small plaque on cross-style graves.
+
+### Requirement 20: Gameplay unchanged
+
+1. THE atmosphere features SHALL NOT change round length, scoring, spawn rules or controls.
