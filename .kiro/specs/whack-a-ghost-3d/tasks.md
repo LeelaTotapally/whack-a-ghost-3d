@@ -1,127 +1,135 @@
 # Implementation Plan: Whack-a-Ghost 3D
 
-Tasks follow the build order: scene, ghost timers, whack and score, round flow, deploy.
+Tasks follow the build order: scene, ghost timers, whack and score, round flow, deploy, then the extras.
 
 - [x] 1. Project setup
-  - Vite + React project with Three.js, `base: './'`, `.gitignore`
+  - Vite + React project with Three.js, `.gitignore`
   - _Requirements: 9.3_
 
 - [x] 2. 3D graveyard scene
   - [x] 2.1 Renderer, camera, fog, background `#0D0B1A`, moonlight, fill light and green glow light
     - _Requirements: 1.2, 1.3, 1.4_
-  - [x] 2.2 Dark slate ground and dirt patch
+  - [x] 2.2 Dark slate ground, dirt patch, moon, stars, fence
     - _Requirements: 1.1, 1.4_
   - [x] 2.3 Nine graves in a 3x3 grid with three headstone styles, mounds, holes and green rings
     - _Requirements: 1.1_
-  - [x] 2.4 Moon, stars, dead trees and fence
-    - _Requirements: 1.2_
-  - [x] 2.5 Responsive camera and resize handling
+  - [x] 2.4 Responsive camera and resize handling
     - _Requirements: 1.5, 1.6_
 
 - [x] 3. Ghost pop-up logic
-  - [x] 3.1 Ghost model with per-ghost materials, golden crown and hit cylinder
+  - [x] 3.1 Ghost model with per-ghost materials, golden crown, hit cylinder
     - _Requirements: 2.2, 4.2_
   - [x] 3.2 Ghost state machine (idle, rising, up, sinking, popping)
     - _Requirements: 2.2_
   - [x] 3.3 Random spawning at free graves with jitter
     - _Requirements: 2.1_
-  - [x] 3.4 Difficulty curve (spawn interval, rise, stay, sink, max concurrent)
+  - [x] 3.4 Pace: ghost up-time 1.2 s to 0.8 s, spawn gap 1.1 s to 0.45 s
     - _Requirements: 2.3, 2.4_
+  - [x] 3.5 Caps: 1 ghost for the first 5 s, then 2
+    - _Requirements: 2.5_
 
 - [x] 4. Whack and score
-  - [x] 4.1 Pointer raycasting against ghost hit areas (mouse and touch)
-    - _Requirements: 3.1, 3.4, 3.5, 3.6_
-  - [x] 4.2 Pop effect: scale-up, fade and particle burst
-    - _Requirements: 3.2_
-  - [x] 4.3 Score updates and floating "+N" indicators
-    - _Requirements: 3.1, 3.3_
-  - [x] 4.4 Golden ghost: 8% spawn chance, 5 points, shorter visible time
-    - _Requirements: 4.1, 4.3, 4.4_
+  - [x] 4.1 Pointer raycasting against hit areas (mouse and touch), miss detection
+    - _Requirements: 3.1, 3.4, 3.5, 3.6, 3.7_
+  - [x] 4.2 Pop effect and floating score indicators
+    - _Requirements: 3.2, 3.3_
+  - [x] 4.3 Golden ghost: 8% chance, +5, shorter visible time
+    - _Requirements: 4.1, 4.2, 4.3, 4.4_
 
 - [x] 5. Timer, game over and restart
-  - [x] 5.1 60-second countdown with capped frame delta and low-time emphasis
+  - [x] 5.1 60-second countdown with capped frame delta, blood-red pulsing under 10 s
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5_
-  - [x] 5.2 End of round: stop spawning, sink visible ghosts, ignore input
-    - _Requirements: 2.5, 3.7_
-  - [x] 5.3 Game-over screen with final score, new-best message and Play again
-    - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5_
+  - [x] 5.2 End of round: stop spawning, sink visible targets, ignore input
+    - _Requirements: 2.6, 3.7_
+  - [x] 5.3 Game-over screen with final score, best score, new-best message, rank and Play again
+    - _Requirements: 6.1, 6.2, 6.3, 6.4_
 
-- [x] 6. Best score and start screen
-  - [x] 6.1 `localStorage` read and write with `try/catch` fallback
-    - _Requirements: 7.1, 7.2, 7.3_
-  - [x] 6.2 Start screen with title, instructions, best score and Play button
-    - _Requirements: 8.1, 8.2_
-  - [x] 6.3 Spooky palette (purple, slate, stone, lavender, orange, gold, green, off-white)
-    - _Requirements: 1.4, 8.3_
-  - [x] 6.4 WebGL-unavailable message
+- [x] 6. Top scores and start screen
+  - [x] 6.1 Top-5 list in `localStorage` with migration from the old best-score key and a safe fallback
+    - _Requirements: 7.1, 7.2, 7.4, 7.5_
+  - [x] 6.2 Start screen with title, instructions, top-5 list with the best highlighted, and Play
+    - _Requirements: 7.3, 8.1, 8.2, 8.3_
+  - [x] 6.3 WebGL-unavailable message
     - _Requirements: 9.2_
 
 - [x] 7. Deployment setup
-  - GitHub Pages workflow on push to `main`, README with setup notes
+  - Build job and deploy job on push to `main`, `base: '/whack-a-ghost-3d/'`, README notes
   - _Requirements: 9.3, 9.4_
 
-- [x] 10. Warm-up ramp and bats
-  - [x] 10.1 Cap ghosts at 1 for the first 5 s, then 2
-    - _Requirements: 2.4_
-  - [x] 10.2 Bat model, spawn rules (after 5 s, max 1), -2 score penalty clamped at 0
-    - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6_
+- [x] 8. Bats
+  - [x] 8.1 Bat model, spawn after 5 s (max 1 regular), -2 penalty clamped at 0
+    - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5_
+  - [x] 8.2 Follow-up bat (30%) after an unwhacked ghost sinks, cap of 2 bats
+    - _Requirements: 10.6, 10.7_
 
-- [x] 11. Sound
-  - [x] 11.1 WebAudio pop, chime, buzz and game-over jingle
-    - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6_
-  - [x] 11.2 On-screen mute button with saved preference
-    - _Requirements: 11.7_
-
-- [x] 12. Pause
-  - [x] 12.1 Engine pause that freezes timer, spawns, ghosts, bats and effects
+- [x] 9. Pause
+  - [x] 9.1 Engine pause that freezes timer, spawns, targets, witch, pumpkin and effects
     - _Requirements: 12.3, 12.5_
-  - [x] 12.2 Pause button, P key and "Paused - tap to resume" overlay
+  - [x] 9.2 Pause button, P key and "Paused - tap to resume" overlay
     - _Requirements: 12.1, 12.2, 12.4_
 
-- [x] 13. Atmosphere upgrades
-  - [x] 13.1 Ambient wind, distant thunder and music box, covered by mute
+- [x] 10. Bonus characters and power-ups
+  - [x] 10.1 Witch on a broomstick: timed flights, +10, sparks, pause-safe
+    - _Requirements: 20.1, 20.2, 20.3_
+  - [x] 10.2 Combo streak: count, double at 3, break on a miss or bat, on-screen display
+    - _Requirements: 21.1, 21.2, 21.3, 21.4, 3.6_
+  - [x] 10.3 Power-up pumpkin: glow, light, sparkles, 10 s double points, countdown on screen
+    - _Requirements: 22.1, 22.2, 22.3, 22.4_
+  - [x] 10.4 Single multiplier so combo and pumpkin never stack
+    - _Requirements: 21.5_
+  - [x] 10.5 Boss: last 10 s, 3 whacks, +15, big with red glow, sinks away at the end, hearts on screen
+    - _Requirements: 23.1, 23.2, 23.3, 23.4, 23.5, 23.6_
+
+- [x] 11. Mallet
+  - [x] 11.1 SVG jack-o'-lantern mallet following the pointer, hidden default cursor during play
+    - _Requirements: 24.1, 24.4_
+  - [x] 11.2 Swing animation on click or tap, touch fade-out
+    - _Requirements: 24.2, 24.3_
+
+- [x] 12. Sound
+  - [x] 12.1 Loud pop on ghost pop-up, soft "Boo!" on white whack, long echoing "Boooo!" on golden pop-up
+    - _Requirements: 11.1, 11.2, 11.3_
+  - [x] 12.2 Bat buzz, witch scream-laugh and shriek
+    - _Requirements: 11.4, 11.5_
+  - [x] 12.3 Combo chime, pumpkin sparkle, boss growl, hit and fanfare, game-over jingle
+    - _Requirements: 11.6, 11.7, 11.8, 11.9_
+  - [x] 12.4 Mute button covering all sound, saved preference
+    - _Requirements: 11.10, 11.11_
+  - [x] 12.5 Ambient loop (wind, thunder, music box) behind the same mute
     - _Requirements: 13.1, 13.2, 13.3_
-  - [x] 13.2 Flickering moonlight and random lightning with bolt overlay and thunder
+
+- [x] 13. Atmosphere
+  - [x] 13.1 Flickering moonlight, random lightning with bolt overlay and thunder
     - _Requirements: 14.1, 14.2, 14.3, 14.4_
-  - [x] 13.3 Jack-o'-lanterns and dead trees
+  - [x] 13.2 Jack-o'-lanterns and dead trees
     - _Requirements: 15.1, 15.2_
-  - [x] 13.4 Glowing ghost eyes and ectoplasm trail
+  - [x] 13.3 Glowing ghost eyes and ectoplasm trail
     - _Requirements: 16.1, 16.2_
-  - [x] 13.5 Creepster font and blood-red pulsing timer
-    - _Requirements: 5.3, 17.1_
-  - [x] 13.6 Golden ghost lightning entrance
+  - [x] 13.4 Creepster font
+    - _Requirements: 17.1_
+  - [x] 13.5 Golden ghost lightning entrance
     - _Requirements: 18.1_
-  - [x] 13.7 Gravestone epitaphs
+  - [x] 13.6 Gravestone epitaphs
     - _Requirements: 19.1, 19.2_
 
-- [x] 14. Screams, pace and new characters
-  - [x] 14.1 Replace pop and chime with a soft white-ghost wail and a high golden shriek
-    - _Requirements: 11.1, 11.2_
-  - [x] 14.2 Faster pace: ghost up-time 0.8 s down to 0.5 s, spawn gap 0.9 s down to 0.32 s
-    - _Requirements: 2.3_
-  - [x] 14.3 Follow-up bat (30%) after an unwhacked ghost sinks
-    - _Requirements: 10 (continued)_
-  - [x] 14.4 Screamer ghost: lunge at the camera, red eyes, scream, +5, 0.5 s
-    - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 11.3b_
-  - [x] 14.5 Witch on a broomstick: cackle, +10, crosses once, respects pause and mute
-    - _Requirements: 22.1, 22.2, 22.3, 22.4, 22.5, 11.3a_
+- [x] 14. Logic checks
+  - Node simulation of full rounds with a mock renderer: pace, caps, bats, follow-up bats, witch, pumpkin, boss, combo and multiplier rules
+  - _Requirements: 2, 10, 20, 21, 22, 23_
 
-- [ ] 8. Manual verification in a browser
-  - [ ] 8.1 Check scene readability and framing on desktop and on a phone (portrait and landscape)
+- [ ] 15. Manual verification in a browser
+  - [ ] 15.1 Check scene readability and framing on desktop and on a phone (portrait and landscape)
     - _Requirements: 1.3, 1.5_
-  - [ ] 8.2 Play a full round: whack scoring, golden ghost +5, difficulty ramp, timer, game over, Play again
-    - _Requirements: 2.3, 3.1, 4.3, 5.4, 6.5_
-  - [ ] 8.3 Confirm best score persists across a page reload
-    - _Requirements: 7.1, 7.2_
-  - [ ] 8.4 Listen to all four sounds and the mute button; hit a bat; pause and resume mid-round
-    - _Requirements: 10.4, 11.1, 11.2, 11.3, 11.4, 11.7, 12.5_
-  - [ ] 8.6 Check the new pace feels fair and fast, then whack a screamer and the witch, and listen to the wail, shriek, scream and cackle at different volumes
-    - _Requirements: 2.3, 11, 21, 22_
-  - [ ] 8.5 Check the atmosphere: ambience loudness and mute, flicker still readable, lightning, golden entrance, epitaphs legible, lantern glow, ectoplasm trail
-    - _Requirements: 13 to 19_
+  - [ ] 15.2 Play full rounds: pace feels fair at 1.2 s to 0.8 s, caps, bats and follow-up bats, combo, pumpkin, boss, witch
+    - _Requirements: 2, 10, 20, 21, 22, 23_
+  - [ ] 15.3 Listen to every sound and the ambience at different volumes, test mute
+    - _Requirements: 11, 13_
+  - [ ] 15.4 Check the mallet (mouse and touch), pause and resume, and lightning
+    - _Requirements: 12, 14, 24_
+  - [ ] 15.5 Confirm top scores persist across a reload
+    - _Requirements: 7_
 
-- [ ] 9. Publish
-  - [ ] 9.1 Merge the pull request to `main`
-  - [ ] 9.2 Set repository Settings > Pages > Source to "GitHub Actions"
-  - [ ] 9.3 Confirm the deploy workflow succeeds and the site loads at `https://leelatotapally.github.io/whack-a-ghost-3d/`
+- [ ] 16. Publish
+  - [ ] 16.1 Merge the pull request to `main`
+  - [ ] 16.2 Set repository Settings > Pages > Source to "GitHub Actions"
+  - [ ] 16.3 Confirm the deploy workflow succeeds and the site loads at `https://leelatotapally.github.io/whack-a-ghost-3d/`
     - _Requirements: 9.4_
