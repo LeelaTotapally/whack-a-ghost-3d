@@ -33,6 +33,12 @@ const CURSE_SPEED = 1.6; // how much faster ghosts move under the speed curse
 const CURSE_FOG = 0.075; // fog density under the fog curse
 const CURSE_DARK_LIGHT = 0.12; // how much light is left under the darkness curse
 
+// Rare powered ghosts: each ghost spawn (after the warm-up) has this chance for each type, like the golden ghost.
+const POWER_TYPES = ['splitter', 'bomber', 'freezer'];
+const POWER_GHOST_CHANCE = 0.025;
+const FREEZE_SECONDS = 3;
+const MINI_SCALE = 0.7;
+
 const BOSS_WINDOW = 10; // the boss appears in the last N seconds
 const BOSS_HITS = 3;
 const BOSS_POINTS = 15;
@@ -75,6 +81,8 @@ export function tensionAt(p) {
 
 const BG_CALM = new THREE.Color(0x0d0b1a);
 const BG_BLOOD = new THREE.Color(0x230710);
+const BG_FROZEN = new THREE.Color(0x0a2238);
+const MOON_FROZEN = new THREE.Color(0xbfe9ff);
 const MOONLIGHT_PALE = new THREE.Color(0x9db8ff);
 const MOONLIGHT_RED = new THREE.Color(0xff4a3a);
 const HEMI_CALM = new THREE.Color(0x6b5fb0);
@@ -148,6 +156,38 @@ function makeEpitaphTexture(text, aspect) {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   return tex;
+}
+
+/** A six-armed snowflake drawn on a canvas, for the freezer ghost. */
+function makeSnowflakeTexture() {
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const c = canvas.getContext('2d');
+  c.translate(size / 2, size / 2);
+  c.strokeStyle = '#ffffff';
+  c.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    c.save();
+    c.rotate((i * Math.PI) / 3);
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(0, -26);
+    c.stroke();
+    c.lineWidth = 3;
+    [[-14, 8], [-20, 6]].forEach(([y, len]) => {
+      c.beginPath();
+      c.moveTo(0, y);
+      c.lineTo(-len, y - len * 0.8);
+      c.moveTo(0, y);
+      c.lineTo(len, y - len * 0.8);
+      c.stroke();
+    });
+    c.restore();
+  }
+  return new THREE.CanvasTexture(canvas);
 }
 
 /** Soft round glow used for ectoplasm puffs and lantern halos. */
@@ -298,7 +338,7 @@ export class GameScene {
    *   onLightning({golden, delay, strength}) where delay is seconds until the thunder is heard,
    *   onSpawn({kind}) for ghost/golden/boss/pumpkin/witch (the witch is a trap that curses you if whacked), onCombo({streak, active, activated, broke}),
    *   onBoost({left}) seconds of double points left, onBoss({hp, max}) or null,
-   *   onAtmosphere({tension, red}) as the graveyard gets scarier, onCurse({type, left, started}) or null
+   *   onFreeze({left, started}) or null while time is frozen, onAtmosphere({tension, red}) as the graveyard gets scarier, onCurse({type, left, started}) or null
    */
   constructor(container, cb = {}) {
     this.container = container;
@@ -327,6 +367,11 @@ export class GameScene {
     this.sparkT = 0;
     this.tension = 0;
     this.lastReported = -1;
+    this.freezeLeft = 0; // freezer ghost: the round timer and the ghosts hold still
+    this.lastFreezeShown = 0;
+    this.freezeK = 0;
+    this.ghostTime = 0; // like gameTime, but it stands still while time is frozen
+    this.shakeT = 0;
     this.curse = null; // { type: 'speed' | 'fog', left }
     this.lastCurseShown = 0;
     this.curseFogK = 0;
@@ -335,6 +380,7 @@ export class GameScene {
     this.goldenPending = false;
     this.goo = [];
     this.glowTex = makeGlowTexture();
+    this.snowTex = makeSnowflakeTexture();
 
     this.ghosts = [];
     this.particles = [];
@@ -820,6 +866,19 @@ export class GameScene {
 
       const normalMat = makeNormalMat();
       const goldMat = makeGoldMat();
+      const powerMat = (color, emissive, extra = {}) =>
+        new THREE.MeshStandardMaterial({
+          color,
+          emissive,
+          emissiveIntensity: 0.85,
+          roughness: 0.5,
+          transparent: true,
+          opacity: NORMAL_OPACITY,
+          ...extra,
+        });
+      const splitMat = powerMat(0xd6b8ff, 0x7c3aed); // purple
+      const bombMat = powerMat(0xffb4b4, 0xdc2626); // red
+      const freezeMat = powerMat(0xd8f4ff, 0x38bdf8, { roughness: 0.2, metalness: 0.3 }); // icy blue
       const ghostGroup = new THREE.Group();
       root.add(ghostGroup);
       const body = new THREE.Mesh(this.ghostGeo, normalMat);
@@ -856,6 +915,57 @@ export class GameScene {
       crown.visible = false;
       ghostGroup.add(crown);
 
+      // Decorations that tell the powered ghosts apart at a glance.
+      const deco = new THREE.Group();
+      deco.visible = false;
+      ghostGroup.add(deco);
+
+      const splitDeco = new THREE.Group(); // two purple orbs circling the head: it will split in two
+      const orbs = [0, 1].map(() => {
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), new THREE.MeshBasicMaterial({ color: 0xf0d9ff }));
+        const halo = new THREE.Sprite(
+          new THREE.SpriteMaterial({ map: this.glowTex, color: 0xa855f7, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending })
+        );
+        halo.scale.set(0.5, 0.5, 1);
+        orb.add(halo);
+        splitDeco.add(orb);
+        return orb;
+      });
+      deco.add(splitDeco);
+
+      const bombDeco = new THREE.Group(); // a black cap with a burning fuse
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.08, 12), new THREE.MeshStandardMaterial({ color: 0x1b1b1f, roughness: 0.6 }));
+      cap.position.set(0, 1.0, 0);
+      const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.34, 6), new THREE.MeshStandardMaterial({ color: 0x4a3420, roughness: 1 }));
+      fuse.position.set(0.07, 1.2, 0);
+      fuse.rotation.z = -0.35;
+      const spark = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: this.glowTex, color: 0xffb347, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending })
+      );
+      spark.scale.set(0.4, 0.4, 1);
+      spark.position.set(0.19, 1.36, 0);
+      bombDeco.add(cap, fuse, spark);
+      deco.add(bombDeco);
+
+      const iceDeco = new THREE.Group(); // ice spikes on the head and drifting snowflakes
+      const iceMat = new THREE.MeshStandardMaterial({ color: 0xbfefff, emissive: 0x38bdf8, emissiveIntensity: 0.8, roughness: 0.2, transparent: true, opacity: 0.92 });
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.3, 6), iceMat);
+        spike.position.set(Math.cos(a) * 0.2, 1.02, Math.sin(a) * 0.2);
+        spike.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35);
+        iceDeco.add(spike);
+      }
+      const snow = Array.from({ length: 7 }, () => {
+        const flake = new THREE.Sprite(
+          new THREE.SpriteMaterial({ map: this.snowTex, color: 0xd6f4ff, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending })
+        );
+        flake.scale.set(0.3, 0.3, 1);
+        iceDeco.add(flake);
+        return flake;
+      });
+      deco.add(iceDeco);
+
       const witch = buildWitchBust(this.glowTex);
       witch.visible = false;
       root.add(witch);
@@ -872,6 +982,18 @@ export class GameScene {
         body,
         normalMat,
         goldMat,
+        splitMat,
+        bombMat,
+        freezeMat,
+        deco,
+        splitDeco,
+        bombDeco,
+        iceDeco,
+        orbs,
+        spark,
+        snow,
+        power: null, // splitter | bomber | freezer, for a powered ghost
+        fuseT: 0,
         eyeMat,
         haloMat,
         sinkFrom: UP_Y,
@@ -882,7 +1004,7 @@ export class GameScene {
         crown,
         ghostGroup,
         witchGroup: witch,
-        kind: 'ghost', // ghost | witch | pumpkin | boss
+        kind: 'ghost', // ghost | mini | witch | pumpkin | boss
         hit,
         state: 'idle', // idle | rising | up | sinking | popping
         t: 0,
@@ -961,6 +1083,9 @@ export class GameScene {
     this.running = true;
     this.ghosts.forEach((g) => this._resetGhost(g));
     this.tension = 0; // every round starts as a calm night
+    this.freezeLeft = 0;
+    this.freezeK = 0;
+    this.cb.onFreeze?.(null);
     this.curse = null;
     this.cb.onCurse?.(null);
     this.lastReported = -1;
@@ -1013,6 +1138,8 @@ export class GameScene {
     g.hiddenY = HIDDEN_Y;
     g.hp = 0;
     g.hitFlash = 0;
+    g.power = null;
+    g.deco.visible = false;
     g.root.position.set(g.grave.x, HIDDEN_Y, g.grave.z);
     g.root.rotation.set(0, 0, 0);
     g.root.scale.setScalar(1);
@@ -1045,10 +1172,12 @@ export class GameScene {
 
     if (kind === 'ghost') {
       g.golden = Math.random() < GOLDEN_CHANCE;
-      g.body.material = g.golden ? g.goldMat : g.normalMat;
-      g.crown.visible = g.golden;
-      g.eyeMat.color.set(g.golden ? 0xfff0b0 : 0x7dffb0);
-      g.haloMat.color.set(g.golden ? 0xfbbf24 : 0x4ade80);
+      g.power = null;
+      if (!g.golden && elapsed >= WARMUP_SECONDS) {
+        const idx = Math.floor(Math.random() / POWER_GHOST_CHANCE); // each power has its own slice of the dice
+        if (idx < POWER_TYPES.length) g.power = POWER_TYPES[idx];
+      }
+      this._styleGhost(g);
       g.dur = {
         rise: g.golden ? d.rise * 0.8 : d.rise,
         stay: g.golden ? d.stay * 0.75 : d.stay,
@@ -1066,12 +1195,128 @@ export class GameScene {
 
     if (kind === 'witch') this.cb.onSpawn?.({ kind: 'witch' });
     if (kind === 'ghost') {
-      this.cb.onSpawn?.({ kind: g.golden ? 'golden' : 'ghost' });
+      this.cb.onSpawn?.({ kind: g.golden ? 'golden' : g.power || 'ghost' });
       // The golden ghost arrives with lightning and thunder.
       if (g.golden) {
         this._triggerLightning(true);
         if (this._finaleR() === 0) this.nextLightning = Math.max(this.nextLightning, 9);
       }
+    }
+  }
+
+  /** Body colour, eye glow and decorations for a normal, golden or powered ghost. */
+  _styleGhost(g) {
+    const look = {
+      golden: [g.goldMat, 0xfff0b0, 0xfbbf24],
+      splitter: [g.splitMat, 0xf5d0fe, 0xa855f7],
+      bomber: [g.bombMat, 0xff6a6a, 0xff2020],
+      freezer: [g.freezeMat, 0xe6f8ff, 0x38bdf8],
+      normal: [g.normalMat, 0x7dffb0, 0x4ade80],
+    }[g.golden ? 'golden' : g.power || 'normal'];
+    g.body.material = look[0];
+    g.eyeMat.color.set(look[1]);
+    g.haloMat.color.set(look[2]);
+    g.crown.visible = g.golden;
+    g.deco.visible = !!g.power;
+    g.splitDeco.visible = g.power === 'splitter';
+    g.bombDeco.visible = g.power === 'bomber';
+    g.iceDeco.visible = g.power === 'freezer';
+  }
+
+  /** Splitter ghost: two small ghosts pop up in nearby graves (the neighbours first, then any free grave). */
+  _spawnMinis(parent) {
+    const i = parent.grave.index;
+    const row = Math.floor(i / 3);
+    const col = i % 3;
+    const free = this.ghosts.filter((g) => g.state === 'idle');
+    const shuffle = (a) => a.sort(() => Math.random() - 0.5);
+    const near = shuffle(free.filter((g) => Math.abs(Math.floor(g.grave.index / 3) - row) <= 1 && Math.abs((g.grave.index % 3) - col) <= 1));
+    const far = shuffle(free.filter((g) => !near.includes(g)));
+    const d = this.curDiff;
+    [...near, ...far].slice(0, 2).forEach((g) => {
+      g.kind = 'mini';
+      g.golden = false;
+      g.power = null;
+      g.ghostGroup.visible = true;
+      g.witchGroup.visible = false;
+      g.hiddenY = HIDDEN_Y;
+      g.body.material = g.splitMat;
+      g.eyeMat.color.set(0xf5d0fe);
+      g.haloMat.color.set(0xa855f7);
+      g.crown.visible = false;
+      g.deco.visible = false;
+      g.dur = { rise: d.rise, stay: d.stay * 1.1, sink: d.sink };
+      g.state = 'rising';
+      g.t = 0;
+      g.root.visible = true;
+      g.root.rotation.set(0, 0, 0);
+      g.root.scale.setScalar(MINI_SCALE);
+      g.root.position.set(g.grave.x, HIDDEN_Y, g.grave.z);
+      this.cb.onSpawn?.({ kind: 'mini' });
+    });
+  }
+
+  /** Bomber ghost: every other ghost that is up is blown away. Returns how many were cleared. */
+  _explode(bomber) {
+    let cleared = 0;
+    this.ghosts.forEach((g) => {
+      if (g === bomber) return;
+      if (g.kind !== 'ghost' && g.kind !== 'mini') return;
+      if (g.state !== 'rising' && g.state !== 'up' && g.state !== 'sinking') return;
+      cleared += 1;
+      g.popFrom = g.root.scale.x;
+      g.state = 'popping';
+      g.t = 0;
+      g.deco.visible = false;
+      this._burstAt(g.root.position.clone().add(new THREE.Vector3(0, 0.9 * g.root.scale.y, 0)), 0xff7a2a, 22);
+      this._spawnGoo(g);
+    });
+    this.shakeT = 0.4;
+    return cleared;
+  }
+
+  /** Freezer ghost: the round timer and all ghosts hold still for a few seconds. */
+  _freeze() {
+    this.freezeLeft = FREEZE_SECONDS;
+    this.lastFreezeShown = FREEZE_SECONDS;
+    this.cb.onFreeze?.({ left: FREEZE_SECONDS, started: true });
+    // Anything on its way back down climbs up again, so every ghost stays up.
+    this.ghosts.forEach((g) => {
+      if (g.state !== 'sinking') return;
+      const e = clamp01((g.root.position.y - g.hiddenY) / (UP_Y - g.hiddenY));
+      g.state = 'rising';
+      g.t = g.dur.rise * (1 - Math.pow(1 - e, 1 / 3)); // continue the rise from where it is
+    });
+  }
+
+  /** Spinning orbs, a burning fuse and drifting snowflakes. */
+  _animateDeco(g, dt, time) {
+    if (!g.power || g.state === 'idle' || g.state === 'popping') return;
+    if (g.power === 'splitter') {
+      g.orbs.forEach((orb, i) => {
+        const a = time * 3 + i * Math.PI;
+        orb.position.set(Math.cos(a) * 0.58, 0.85 + Math.sin(time * 2 + i) * 0.08, Math.sin(a) * 0.58);
+      });
+    } else if (g.power === 'bomber') {
+      const f = 0.4 + 0.12 * Math.sin(time * 40) + 0.06 * Math.sin(time * 23 + 1);
+      g.spark.scale.set(f, f, 1);
+      g.spark.material.opacity = 0.75 + 0.25 * Math.sin(time * 31);
+      g.fuseT -= dt;
+      if (g.fuseT <= 0 && this.freezeLeft <= 0) {
+        g.fuseT = 0.08;
+        const o = g.root.position.clone();
+        o.y += 1.36 * g.root.scale.y;
+        o.x += 0.19;
+        this._addParticle(o, new THREE.Vector3((Math.random() - 0.5) * 1.2, 1 + Math.random(), (Math.random() - 0.5) * 1.2), Math.random() < 0.5 ? 0xffc247 : 0xff7a2a, 0.35);
+      }
+    } else if (g.power === 'freezer') {
+      g.snow.forEach((flake, i) => {
+        const phase = (time * 0.35 + i / g.snow.length) % 1;
+        const a = time * 1.2 + i * 0.9;
+        const r = 0.55 + 0.15 * Math.sin(i * 1.7);
+        flake.position.set(Math.cos(a) * r, 1.5 - phase * 1.5, Math.sin(a) * r);
+        flake.material.rotation = time + i;
+      });
     }
   }
 
@@ -1153,6 +1398,10 @@ export class GameScene {
   _endRound() {
     this.timeLeft = 0;
     this._endCurse();
+    if (this.freezeLeft > 0) {
+      this.freezeLeft = 0;
+      this.cb.onFreeze?.(null);
+    }
     this.cb.onTime?.(0);
     this.boostLeft = 0;
     this.streak = 0;
@@ -1205,6 +1454,7 @@ export class GameScene {
     let defeated = false;
 
     let curse = null;
+    let cleared = 0;
 
     if (kind === 'witch') {
       // Whacking a witch is a mistake: no points, the streak breaks, and she curses the round.
@@ -1231,7 +1481,12 @@ export class GameScene {
       this.streak += 1;
       const activated = this.streak === COMBO_THRESHOLD;
       mult = this._multiplier();
-      points = (ghost.golden ? GOLDEN_POINTS : NORMAL_POINTS) * mult;
+      let base = ghost.golden ? GOLDEN_POINTS : NORMAL_POINTS;
+      if (ghost.power === 'bomber') {
+        cleared = this._explode(ghost); // +1 for each ghost blown away
+        base += cleared;
+      }
+      points = base * mult;
       this.cb.onCombo?.({ streak: this.streak, active: this.streak >= COMBO_THRESHOLD, activated });
     }
 
@@ -1240,18 +1495,21 @@ export class GameScene {
     ghost.state = 'popping';
     ghost.t = 0;
     this._burst(ghost);
+    ghost.deco.visible = false;
     if (kind !== 'witch' && kind !== 'pumpkin') this._spawnGoo(ghost);
+    if (ghost.power === 'splitter') this._spawnMinis(ghost);
+    else if (ghost.power === 'freezer') this._freeze();
     this.cb.onScore?.(this.score);
-    this.cb.onWhack?.({ kind, points, mult, defeated, curse, x: sx, y: sy, golden: ghost.golden });
+    this.cb.onWhack?.({ kind, points, mult, defeated, curse, power: ghost.power, cleared, x: sx, y: sy, golden: ghost.golden });
   }
 
   _burst(ghost) {
     const k = ghost.kind;
     const color =
-      k === 'witch' ? 0xa78bfa : k === 'boss' ? 0xff4a4a : k === 'pumpkin' ? 0xffd36a : ghost.golden ? 0xfbbf24 : 0xb4f5c8;
+      ghost.power === 'splitter' ? 0xc084fc : ghost.power === 'bomber' ? 0xff7a2a : ghost.power === 'freezer' ? 0x9be7ff : k === 'mini' ? 0xd8b4fe : k === 'witch' ? 0xa78bfa : k === 'boss' ? 0xff4a4a : k === 'pumpkin' ? 0xffd36a : ghost.golden ? 0xfbbf24 : 0xb4f5c8;
     const origin = ghost.root.position.clone();
     origin.y += 0.9 * ghost.root.scale.y;
-    const count = k === 'boss' ? 44 : ghost.golden || k === 'pumpkin' ? 24 : 14;
+    const count = k === 'boss' || ghost.power === 'bomber' ? 44 : ghost.golden || k === 'pumpkin' ? 24 : 14;
     this._burstAt(origin, color, count);
   }
 
@@ -1280,7 +1538,10 @@ export class GameScene {
   // ---------------------------------------------------------------- update
   _updateGhost(g, dt, time) {
     const { rise, stay, sink } = g.dur;
-    g.t += dt * (g.kind === 'boss' ? 1 : this._speedMul());
+    // While time is frozen, ghosts that are up stay up. Rising ones finish rising, and popping ones finish popping.
+    const hold = this.freezeLeft > 0 && g.state !== 'rising' && g.state !== 'popping';
+    if (!hold) g.t += dt * (g.kind === 'boss' ? 1 : this._speedMul());
+    this._animateDeco(g, dt, time);
     const sway = Math.sin(time * 3 + g.phase);
 
     switch (g.state) {
@@ -1479,6 +1740,10 @@ export class GameScene {
     this.scene.fog.density = lerp(lerp(FOG_LIGHT, FOG_THICK, t), CURSE_FOG, this.curseFogK);
     this.moon.color.copy(MOONLIGHT_PALE).lerp(MOONLIGHT_RED, red);
     this.hemi.color.copy(HEMI_CALM).lerp(HEMI_RED, red);
+    const freezeTarget = this.freezeLeft > 0 ? 1 : 0;
+    this.freezeK += (freezeTarget - this.freezeK) * Math.min(1, dt * 5);
+    this.baseBg.lerp(BG_FROZEN, 0.55 * this.freezeK); // icy tint while time is frozen
+    this.moon.color.lerp(MOON_FROZEN, 0.7 * this.freezeK);
     this.moonMesh.material.color.copy(DISC_PALE).lerp(DISC_RED, red);
     this.moonGlow.material.color.copy(GLOW_PALE).lerp(GLOW_RED, red);
 
@@ -1559,8 +1824,25 @@ export class GameScene {
     this.gameTime += dt;
     const time = this.gameTime;
 
+    // A freezer ghost stops the round clock and the spawning for a few seconds, but not the visuals.
+    let frozen = false;
+    if (this.running && !this.paused && this.freezeLeft > 0) {
+      frozen = true;
+      this.freezeLeft -= dt;
+      const shown = Math.max(0, Math.ceil(this.freezeLeft));
+      if (this.freezeLeft <= 0) {
+        this.freezeLeft = 0;
+        this.cb.onFreeze?.(null);
+      } else if (shown !== this.lastFreezeShown) {
+        this.lastFreezeShown = shown;
+        this.cb.onFreeze?.({ left: shown });
+      }
+    }
+    const gdt = frozen ? 0 : dt;
+    this.ghostTime += gdt;
+
     if (this.running && !this.paused) {
-      this.timeLeft -= dt;
+      this.timeLeft -= gdt;
       const shown = Math.max(0, Math.ceil(this.timeLeft));
       if (shown !== this.lastShownTime) {
         this.lastShownTime = shown;
@@ -1574,7 +1856,7 @@ export class GameScene {
         this.curDiff = d;
         const elapsed = ROUND_SECONDS - this.timeLeft;
         if (this.curse) {
-          this.curse.left -= dt;
+          this.curse.left -= gdt;
           const shown = Math.max(0, Math.ceil(this.curse.left));
           if (this.curse.left <= 0) this._endCurse();
           else if (shown !== this.lastCurseShown) {
@@ -1584,21 +1866,21 @@ export class GameScene {
         }
 
         if (this.boostLeft > 0) {
-          this.boostLeft = Math.max(0, this.boostLeft - dt);
+          this.boostLeft = Math.max(0, this.boostLeft - gdt);
           const left = Math.ceil(this.boostLeft);
           if (left !== this.lastBoostShown) {
             this.lastBoostShown = left;
             this.cb.onBoost?.({ left });
           }
         }
-        this.nextPumpkin -= dt;
+        this.nextPumpkin -= gdt;
         if (this.nextPumpkin <= 0 && this.boostLeft <= 0 && this.timeLeft > BOSS_WINDOW + 2) {
           if (this._spawnPumpkin(d)) {
             this.nextPumpkin = PUMPKIN_GAP[0] + Math.random() * (PUMPKIN_GAP[1] - PUMPKIN_GAP[0]);
           }
         }
         if (!this.bossSpawned && this.timeLeft <= BOSS_WINDOW) this._spawnBoss();
-        this.spawnTimer -= dt * this._speedMul();
+        this.spawnTimer -= gdt * this._speedMul();
         if (this.spawnTimer <= 0) {
           this._spawnTarget(d, elapsed);
           // small jitter so the rhythm isn't predictable
@@ -1607,16 +1889,19 @@ export class GameScene {
       }
     }
 
-    this.ghosts.forEach((g) => this._updateGhost(g, dt, time));
+    this.ghosts.forEach((g) => this._updateGhost(g, dt, this.ghostTime));
     this._updateHouse(dt, time);
     this._updatePower(dt, time);
     this._updateParticles(dt);
     this._updateGoo(dt);
     this._updateAtmosphere(dt, time);
 
+    // Explosions shake the camera for a moment.
+    const shake = this.shakeT > 0 ? this.shakeT * 0.7 : 0;
+    this.shakeT = Math.max(0, this.shakeT - dt);
     this.camera.position.set(
-      this.camBase.x + Math.sin(time * 0.3) * 0.15,
-      this.camBase.y,
+      this.camBase.x + Math.sin(time * 0.3) * 0.15 + (Math.random() - 0.5) * shake,
+      this.camBase.y + (Math.random() - 0.5) * shake,
       this.camBase.z
     );
     this.camera.lookAt(this.camTarget);
@@ -1654,6 +1939,7 @@ export class GameScene {
       }
     });
     this.glowTex.dispose();
+    this.snowTex.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }

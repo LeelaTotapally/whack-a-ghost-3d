@@ -14,6 +14,8 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 - **Round**: one 60-second play session.
 - **Warm-up**: the first 5 seconds of a Round.
 - **Witch**: a trap that pops up from a Grave like a Ghost. Whacking her casts a random curse on the Round. Leaving her alone is safe.
+- **Powered Ghost**: a rare Ghost with a special power. There are three: the Splitter (purple), the Bomber (red, with a fuse) and the Freezer (icy blue, with snowflakes).
+- **Mini Ghost**: a small purple Ghost that a Splitter leaves behind.
 - **Curse**: a 5-second effect (fog, faster ghosts or darkness) cast when a Witch is whacked.
 - **Combo**: the count of consecutive successful Ghost whacks.
 - **Power-up Pumpkin**: a rare glowing pumpkin that doubles points for 10 seconds when whacked.
@@ -150,6 +152,7 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 9. WHEN a Round ends, THE Game SHALL play a short game-over jingle.
 10. THE Game SHALL generate all sounds with WebAudio, without audio files, and SHALL start audio only after a user gesture.
 11. THE Game SHALL show a mute/unmute button on screen at all times, which mutes every sound including the ambient loop, and SHALL remember the choice in `localStorage`.
+12. WHEN a Splitter is whacked, THE Game SHALL play a splitting sound. WHEN a Bomber is whacked, THE Game SHALL play an explosion. WHEN a Freezer is whacked, THE Game SHALL play an icy chime. Each of the three SHALL sound clearly different from the others.
 
 ### Requirement 12: Pause
 
@@ -306,7 +309,22 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 3. THE Game SHALL NOT start a new flash while another is still playing, so flashing stays well below 3 per second. A golden-ghost strike that lands during a flash SHALL wait until it ends.
 4. THE gameplay SHALL NOT change.
 
-### Requirement 28: Core game unchanged
+### Requirement 28: Powered ghosts
+
+**User story:** As a player, I want rare special ghosts with their own tricks, so that every round has surprises.
+
+#### Acceptance criteria
+
+1. AFTER the Warm-up, each Ghost spawn SHALL have a small chance (about 2.5% each) to be a Splitter, a Bomber or a Freezer, in the same way that a Ghost can be golden. A Powered Ghost SHALL NOT also be golden. Powered Ghosts count as normal Ghosts for the limit of Ghosts up at once, rise and sink like other Ghosts and pop up with the same loud pop.
+2. EACH Powered Ghost SHALL have a distinct look: the Splitter is purple with two orbs circling its head, the Bomber is red with a black cap and a burning fuse that throws sparks, and the Freezer is icy blue with ice spikes and drifting snowflakes. Each also has its own eye glow.
+3. WHEN a Powered Ghost is whacked, THE Game SHALL give the normal 1 point for the whack, count it toward the Combo, and then apply its power.
+4. SPLITTER: WHEN whacked, it SHALL split into two small purple Mini Ghosts that pop up in nearby Graves (the neighbouring Graves first, then any free Grave, and fewer if none are free). EACH Mini Ghost SHALL be worth +1 if whacked, SHALL NOT count toward the limit of Ghosts up at once, and SHALL NOT bring a follow-up Witch.
+5. BOMBER: WHEN whacked, it SHALL explode, clear every Ghost that is currently up (normal, golden, Mini and other Powered Ghosts), and give +1 for each Ghost cleared. IT SHALL NOT affect Witches, the Power-up Pumpkin or the Boss. THE explosion SHALL flash the screen and shake the camera briefly.
+6. FREEZER: WHEN whacked, time SHALL freeze for 3 seconds: the round timer SHALL pause, no new targets SHALL appear, and all Ghosts that are up SHALL stay up, including any that were sinking. The Curse and the power-up timers SHALL also pause. The Scene SHALL show an icy tint and frost, and the screen SHALL show how many seconds of freeze are left. Whacking another Freezer SHALL restart the 3 seconds, not add to them.
+7. ALL points from Powered Ghosts SHALL follow the double-points rule (doubled, never quadrupled).
+8. WHILE paused, THE Powered Ghosts SHALL freeze with the rest of the Round. IF the Round would end during a freeze, THE Round SHALL end after the freeze.
+
+### Requirement 29: Core game unchanged
 
 #### Acceptance criteria
 

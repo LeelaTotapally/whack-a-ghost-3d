@@ -733,3 +733,87 @@ body,
 .curse-dark.on {
   opacity: 1;
 }
+
+/* ---------- Powered ghosts ---------- */
+.pop.pw-split {
+  color: #e9d5ff;
+  text-shadow: 0 0 12px #a855f7, 0 0 26px #7c3aed, 0 2px 4px #000;
+}
+
+.pop.pw-bomb {
+  font-size: 56px;
+  color: #ffd2b0;
+  text-shadow: 0 0 14px #ff6a2a, 0 0 30px #dc2626, 0 2px 4px #000;
+}
+
+.pop.pw-freeze {
+  color: #e0f7ff;
+  text-shadow: 0 0 12px #38bdf8, 0 0 26px #0ea5e9, 0 2px 4px #000;
+}
+
+.splittxt {
+  color: #c084fc;
+  text-shadow: 0 0 8px rgba(168, 85, 247, 0.7);
+}
+
+.bombtxt {
+  color: #f87171;
+  text-shadow: 0 0 8px rgba(239, 68, 68, 0.7);
+}
+
+.freezetxt {
+  color: #7dd3fc;
+  text-shadow: 0 0 8px rgba(56, 189, 248, 0.7);
+}
+
+.chip.freeze {
+  color: #04202e;
+  background: linear-gradient(180deg, #e0f7ff, #7dd3fc);
+  border-color: #e0f7ff;
+  box-shadow: 0 0 16px rgba(125, 211, 252, 0.9);
+}
+
+/* Frost creeping in from the edges while time is frozen. */
+.freeze-frost {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  background:
+    radial-gradient(ellipse at center, transparent 45%, rgba(170, 225, 255, 0.28) 80%, rgba(210, 240, 255, 0.5) 100%),
+    repeating-linear-gradient(60deg, transparent 0 22px, rgba(220, 245, 255, 0.05) 22px 23px);
+  box-shadow: inset 0 0 90px 20px rgba(125, 211, 252, 0.45);
+}
+
+.freeze-frost.on {
+  opacity: 1;
+}
+
+/* A quick orange-white flash when the bomber ghost explodes. */
+.boom-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(255, 245, 220, 0.85), rgba(255, 110, 40, 0.45) 55%, transparent 85%);
+  animation: boomflash 0.6s ease-out forwards;
+}
+
+@keyframes boomflash {
+  0% {
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boom-flash {
+    animation-duration: 1s;
+    opacity: 0.3;
+  }
+}
