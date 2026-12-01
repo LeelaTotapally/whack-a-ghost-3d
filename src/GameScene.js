@@ -21,9 +21,15 @@ const BAT_PENALTY = 2;
 const MAX_BATS_REVENGE = 2; // a bat that follows a missed ghost may bring the total to 2
 const REVENGE_BAT_CHANCE = 0.3; // chance of a bat after a ghost sinks unwhacked
 
-const SCREAMER_CHANCE = 0.05; // chance that a ghost spawn is a screamer (after warm-up)
-const SCREAMER_POINTS = 5;
-const SCREAMER_LIFE = 0.5; // seconds from spawn to vanishing
+const COMBO_THRESHOLD = 3; // consecutive ghost whacks that activate double points
+const POWER_SECONDS = 10; // how long the power-up pumpkin doubles points
+const PUMPKIN_FIRST = [14, 24]; // seconds into the round for the first power-up pumpkin
+const PUMPKIN_GAP = [20, 32]; // seconds between power-up pumpkins
+
+const BOSS_WINDOW = 10; // the boss appears in the last N seconds
+const BOSS_HITS = 3;
+const BOSS_POINTS = 15;
+const BOSS_SCALE = 2.1;
 
 const WITCH_POINTS = 10;
 const WITCH_FLIGHT = 2.3; // seconds to cross the scene
@@ -41,13 +47,13 @@ const easeInQuad = (t) => t * t;
 
 /**
  * Difficulty for a given round progress p in [0,1]. Everything speeds up.
- * A ghost is up for about 0.8 s at the start of a round and 0.5 s at the end
+ * A ghost is up for about 1.2 s at the start of a round and 0.8 s at the end
  * (rise + stay + sink), and the gap between pop-ups shrinks.
  */
 function difficulty(p) {
-  const total = lerp(0.8, 0.5, p);
+  const total = lerp(1.2, 0.8, p);
   return {
-    spawnEvery: lerp(0.9, 0.32, p), // seconds between spawns
+    spawnEvery: lerp(1.1, 0.45, p), // seconds between spawns
     rise: total * 0.25,
     stay: total * 0.5,
     sink: total * 0.25,
@@ -271,7 +277,8 @@ export class GameScene {
    * @param {object} cb callbacks: onScore(score), onTime(secondsLeft),
    *   onWhack({kind, points, x, y, golden}), onEnd(finalScore), onPause(paused),
    *   onLightning({golden, delay}) where delay is seconds until the thunder is heard,
-   *   onSpawn({kind}) for the screamer and the witch
+   *   onSpawn({kind}) for ghost/golden/boss/pumpkin/witch, onCombo({streak, active, activated, broke}),
+   *   onBoost({left}) seconds of double points left, onBoss({hp, max}) or null
    */
   constructor(container, cb = {}) {
     this.container = container;
@@ -290,6 +297,12 @@ export class GameScene {
     this.pumpkins = [];
     this.curDiff = difficulty(0);
     this.nextWitch = 15;
+    this.streak = 0;
+    this.boostLeft = 0;
+    this.lastBoostShown = 0;
+    this.bossSpawned = false;
+    this.nextPumpkin = 18;
+    this.sparkT = 0;
     this.goo = [];
     this.glowTex = makeGlowTexture();
 
@@ -310,6 +323,7 @@ export class GameScene {
     this._buildScenery();
     this._buildGhosts();
     this._buildWitch();
+    this._buildPower();
 
     this._onResize = this._onResize.bind(this);
     this._onPointerDown = this._onPointerDown.bind(this);
@@ -651,6 +665,16 @@ export class GameScene {
         opacity: GOLD_OPACITY,
       });
 
+    // The boss: pale body with a strong red glow, shared because there is only one.
+    this.bossMat = new THREE.MeshStandardMaterial({
+      color: 0xffd9d9,
+      emissive: 0xdc2626,
+      emissiveIntensity: 1.0,
+      roughness: 0.5,
+      transparent: true,
+      opacity: NORMAL_OPACITY,
+    });
+
     this.graves.forEach((grave) => {
       const root = new THREE.Group();
       root.position.set(grave.x, HIDDEN_Y, grave.z);
@@ -658,14 +682,6 @@ export class GameScene {
 
       const normalMat = makeNormalMat();
       const goldMat = makeGoldMat();
-      const screamMat = new THREE.MeshStandardMaterial({
-        color: 0xe6e0ee,
-        emissive: 0x991b1b,
-        emissiveIntensity: 0.55,
-        roughness: 0.6,
-        transparent: true,
-        opacity: NORMAL_OPACITY,
-      });
       const ghostGroup = new THREE.Group();
       root.add(ghostGroup);
       const body = new THREE.Mesh(this.ghostGeo, normalMat);
@@ -718,10 +734,13 @@ export class GameScene {
         body,
         normalMat,
         goldMat,
-        screamMat,
         eyeMat,
         haloMat,
         sinkFrom: UP_Y,
+        hiddenY: HIDDEN_Y,
+        hp: 0,
+        hitFlash: 0,
+        attached: null,
         crown,
         ghostGroup,
         batGroup: bat.group,
@@ -737,6 +756,35 @@ export class GameScene {
       hit.userData.ghost = ghost;
       this.ghosts.push(ghost);
     });
+  }
+
+  /** Shared pieces for the power-up pumpkin and the boss. They attach to a grave slot when used. */
+  _buildPower() {
+    const pk = buildPumpkin(this.glowTex);
+    pk.group.remove(pk.light); // the light lives in the scene so the light count never changes
+    pk.group.scale.setScalar(1.3);
+    pk.group.position.y = 0.55;
+    pk.halo.scale.set(4.4, 4.4, 1);
+    pk.halo.material.color.set(0xffd36a);
+    pk.halo.material.opacity = 0.8;
+    this.powerGroup = pk.group;
+    this.powerHalo = pk.halo;
+
+    this.powerLight = new THREE.PointLight(0xffb347, 0, 9, 2);
+    this.scene.add(this.powerLight);
+
+    this.bossGlow = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.glowTex,
+        color: 0xff2020,
+        transparent: true,
+        opacity: 0.6,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    this.bossGlow.scale.set(2.6, 3.2, 1);
+    this.bossGlow.position.set(0, 0.55, 0.1);
   }
 
   _buildWitch() {
@@ -843,12 +891,14 @@ export class GameScene {
 
   _whackWitch(sx, sy) {
     const w = this.witch;
-    this.score += WITCH_POINTS;
+    const mult = this._multiplier();
+    const points = WITCH_POINTS * mult;
+    this.score += points;
     this._burstAt(w.group.position.clone(), 0xa78bfa, 30);
     this._burstAt(w.group.position.clone(), 0x4ade80, 18);
     this._hideWitch();
     this.cb.onScore?.(this.score);
-    this.cb.onWhack?.({ kind: 'witch', points: WITCH_POINTS, x: sx, y: sy, golden: false });
+    this.cb.onWhack?.({ kind: 'witch', points, mult, x: sx, y: sy, golden: false });
   }
 
   // ------------------------------------------------------------- game flow
@@ -861,6 +911,14 @@ export class GameScene {
     this.setPaused(false);
     this.running = true;
     this.ghosts.forEach((g) => this._resetGhost(g));
+    this.streak = 0;
+    this.boostLeft = 0;
+    this.lastBoostShown = 0;
+    this.bossSpawned = false;
+    this.nextPumpkin = PUMPKIN_FIRST[0] + Math.random() * (PUMPKIN_FIRST[1] - PUMPKIN_FIRST[0]);
+    this.cb.onCombo?.({ streak: 0, active: false });
+    this.cb.onBoost?.({ left: 0 });
+    this.cb.onBoss?.(null);
     this._hideWitch();
     this.nextWitch = WITCH_FIRST[0] + Math.random() * (WITCH_FIRST[1] - WITCH_FIRST[0]);
     this.cb.onScore?.(0);
@@ -885,9 +943,7 @@ export class GameScene {
     this.paused = false;
     this._hideWitch();
     this.ghosts.forEach((g) => {
-      if (g.state === 'lunging') {
-        this._resetGhost(g);
-      } else if (g.state === 'rising' || g.state === 'up') {
+      if (g.state === 'rising' || g.state === 'up') {
         g.state = 'sinking';
         g.t = 0;
         g.sinkFrom = g.root.position.y;
@@ -900,6 +956,13 @@ export class GameScene {
     g.state = 'idle';
     g.t = 0;
     g.root.visible = false;
+    if (g.attached) {
+      g.root.remove(g.attached);
+      g.attached = null;
+    }
+    g.hiddenY = HIDDEN_Y;
+    g.hp = 0;
+    g.hitFlash = 0;
     g.root.position.set(g.grave.x, HIDDEN_Y, g.grave.z);
     g.root.rotation.set(0, 0, 0);
     g.root.scale.setScalar(1);
@@ -913,8 +976,7 @@ export class GameScene {
     if (!free.length) return;
 
     const live = this.ghosts.filter((g) => g.state !== 'idle');
-    const ghostsUp = live.filter((g) => g.kind === 'ghost' || g.kind === 'screamer').length;
-    const screamerUp = live.some((g) => g.kind === 'screamer');
+    const ghostsUp = live.filter((g) => g.kind === 'ghost').length;
     const batsUp = live.filter((g) => g.kind === 'bat').length;
     const maxGhosts = elapsed < WARMUP_SECONDS ? MAX_GHOSTS_WARMUP : MAX_GHOSTS;
     const batsAllowed = elapsed >= WARMUP_SECONDS && batsUp < MAX_BATS;
@@ -924,19 +986,13 @@ export class GameScene {
     else if (ghostsUp < maxGhosts) kind = 'ghost';
     else if (batsAllowed) kind = 'bat';
     if (!kind) return;
-    if (kind === 'ghost' && elapsed >= WARMUP_SECONDS && !screamerUp && Math.random() < SCREAMER_CHANCE) {
-      kind = 'screamer';
-    }
 
     const g = free[Math.floor(Math.random() * free.length)];
     g.kind = kind;
-    g.ghostGroup.visible = kind === 'ghost' || kind === 'screamer';
+    g.ghostGroup.visible = kind === 'ghost';
     g.batGroup.visible = kind === 'bat';
+    g.hiddenY = HIDDEN_Y;
 
-    if (kind === 'screamer') {
-      this._startScreamer(g);
-      return;
-    }
     if (kind === 'ghost') {
       g.golden = Math.random() < GOLDEN_CHANCE;
       g.body.material = g.golden ? g.goldMat : g.normalMat;
@@ -958,32 +1014,68 @@ export class GameScene {
     g.root.scale.setScalar(1);
     g.root.position.y = HIDDEN_Y;
 
-    // The golden ghost arrives with lightning and thunder.
-    if (kind === 'ghost' && g.golden) {
-      this._triggerLightning(true);
-      this.nextLightning = Math.max(this.nextLightning, 9);
+    if (kind === 'ghost') {
+      this.cb.onSpawn?.({ kind: g.golden ? 'golden' : 'ghost' });
+      // The golden ghost arrives with lightning and thunder.
+      if (g.golden) {
+        this._triggerLightning(true);
+        this.nextLightning = Math.max(this.nextLightning, 9);
+      }
     }
   }
 
-  /** The screamer pops up, then lunges at the camera with glowing red eyes. */
-  _startScreamer(g) {
+  /** The boss: a big red-glowing ghost that needs 3 whacks. Returns false if no grave is free yet. */
+  _spawnBoss() {
+    const free = this.ghosts.filter((g) => g.state === 'idle');
+    if (!free.length) return false;
+    const g = free.find((x) => x.grave.index === 4) || free[Math.floor(Math.random() * free.length)];
+    g.kind = 'boss';
     g.golden = false;
-    g.body.material = g.screamMat;
+    g.hp = BOSS_HITS;
+    g.hiddenY = -3.4; // a big body needs a deeper hiding place
+    g.ghostGroup.visible = true;
+    g.batGroup.visible = false;
+    g.body.material = this.bossMat;
     g.crown.visible = false;
-    g.eyeMat.color.set(0xff2a2a);
+    g.eyeMat.color.set(0xff3030);
     g.haloMat.color.set(0xff0000);
-    g.haloMat.opacity = 0.75;
-    g.state = 'lunging';
+    g.haloMat.opacity = 0.8;
+    g.dur = { rise: 0.7, stay: Infinity, sink: 0.4 }; // stays until beaten or the round ends
+    g.state = 'rising';
     g.t = 0;
-    g.dur = { rise: 0, stay: 0, sink: 0 };
+    g.root.visible = true;
+    g.root.rotation.set(0, 0, 0);
+    g.root.scale.setScalar(BOSS_SCALE);
+    g.root.position.set(g.grave.x, g.hiddenY, g.grave.z);
+    g.root.add(this.bossGlow);
+    g.attached = this.bossGlow;
+    this.bossSpawned = true;
+    this.cb.onSpawn?.({ kind: 'boss' });
+    this.cb.onBoss?.({ hp: BOSS_HITS, max: BOSS_HITS });
+    return true;
+  }
+
+  /** The glowing power-up pumpkin pops up from a random free grave. */
+  _spawnPumpkin(d) {
+    const free = this.ghosts.filter((g) => g.state === 'idle');
+    if (!free.length) return false;
+    const g = free[Math.floor(Math.random() * free.length)];
+    g.kind = 'pumpkin';
+    g.golden = false;
+    g.hiddenY = HIDDEN_Y;
+    g.ghostGroup.visible = false;
+    g.batGroup.visible = false;
+    g.dur = { rise: d.rise * 1.1, stay: d.stay * 1.6, sink: d.sink };
+    g.state = 'rising';
+    g.t = 0;
     g.root.visible = true;
     g.root.rotation.set(0, 0, 0);
     g.root.scale.setScalar(1);
     g.root.position.set(g.grave.x, HIDDEN_Y, g.grave.z);
-    const from = new THREE.Vector3(g.grave.x, UP_Y, g.grave.z);
-    g.lungeFrom = from;
-    g.lungeTo = from.clone().lerp(this.camera.position, 0.6); // stops short of the lens
-    this.cb.onSpawn?.({ kind: 'screamer' });
+    g.root.add(this.powerGroup);
+    g.attached = this.powerGroup;
+    this.cb.onSpawn?.({ kind: 'pumpkin' });
+    return true;
   }
 
   /** After a ghost sinks unwhacked, a bat may pop up from the same grave. */
@@ -1009,6 +1101,11 @@ export class GameScene {
   _endRound() {
     this.timeLeft = 0;
     this.cb.onTime?.(0);
+    this.boostLeft = 0;
+    this.streak = 0;
+    this.cb.onBoost?.({ left: 0 });
+    this.cb.onBoss?.(null);
+    this.cb.onCombo?.({ streak: 0, active: false });
     this.stop();
     this.cb.onEnd?.(this.score);
   }
@@ -1022,12 +1119,15 @@ export class GameScene {
     this.raycaster.setFromCamera(this.pointer, this.camera);
 
     const targets = this.ghosts
-      .filter((g) => ['rising', 'up', 'sinking', 'lunging'].includes(g.state))
+      .filter((g) => ['rising', 'up', 'sinking'].includes(g.state))
       .map((g) => g.hit);
     if (this.witch.active) targets.push(this.witch.hit);
     // updateMatrixWorld is current from the last render
     const hits = this.raycaster.intersectObjects(targets, false);
-    if (!hits.length) return;
+    if (!hits.length) {
+      this._breakStreak(); // a click on an empty grave or empty ground
+      return;
+    }
 
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
@@ -1036,30 +1136,69 @@ export class GameScene {
     else this._whack(obj.userData.ghost, sx, sy);
   }
 
+  /** Points are doubled (never quadrupled) by the combo OR the pumpkin power-up. */
+  _multiplier() {
+    return this.streak >= COMBO_THRESHOLD || this.boostLeft > 0 ? 2 : 1;
+  }
+
+  _breakStreak() {
+    if (this.streak === 0) return;
+    this.streak = 0;
+    this.cb.onCombo?.({ streak: 0, active: false, broke: true });
+  }
+
   _whack(ghost, sx, sy) {
-    const isBat = ghost.kind === 'bat';
-    const points = isBat
-      ? -BAT_PENALTY
-      : ghost.kind === 'screamer'
-        ? SCREAMER_POINTS
-        : ghost.golden
-          ? GOLDEN_POINTS
-          : NORMAL_POINTS;
+    const kind = ghost.kind;
+    let points = 0;
+    let mult = 1;
+    let defeated = false;
+
+    if (kind === 'bat') {
+      points = -BAT_PENALTY; // penalties are never doubled
+      this._breakStreak();
+    } else if (kind === 'pumpkin') {
+      this.boostLeft = POWER_SECONDS;
+      this.lastBoostShown = POWER_SECONDS;
+      this.cb.onBoost?.({ left: POWER_SECONDS });
+    } else if (kind === 'boss') {
+      ghost.hp -= 1;
+      if (ghost.hp > 0) {
+        ghost.hitFlash = 0.28;
+        this.cb.onBoss?.({ hp: ghost.hp, max: BOSS_HITS });
+        this.cb.onWhack?.({ kind: 'boss', points: 0, hit: true, x: sx, y: sy, golden: false });
+        return;
+      }
+      defeated = true;
+      mult = this._multiplier();
+      points = BOSS_POINTS * mult;
+      this.cb.onBoss?.(null);
+    } else {
+      // normal or golden ghost: counts toward the combo streak
+      this.streak += 1;
+      const activated = this.streak === COMBO_THRESHOLD;
+      mult = this._multiplier();
+      points = (ghost.golden ? GOLDEN_POINTS : NORMAL_POINTS) * mult;
+      this.cb.onCombo?.({ streak: this.streak, active: this.streak >= COMBO_THRESHOLD, activated });
+    }
+
     this.score = Math.max(0, this.score + points); // score never goes below 0
-    ghost.popFrom = ghost.root.scale.x; // the screamer may be large when hit
+    ghost.popFrom = ghost.root.scale.x;
     ghost.state = 'popping';
     ghost.t = 0;
     this._burst(ghost);
-    if (!isBat) this._spawnGoo(ghost);
+    if (kind !== 'bat' && kind !== 'pumpkin') this._spawnGoo(ghost);
     this.cb.onScore?.(this.score);
-    this.cb.onWhack?.({ kind: ghost.kind, points, x: sx, y: sy, golden: ghost.golden });
+    this.cb.onWhack?.({ kind, points, mult, defeated, x: sx, y: sy, golden: ghost.golden });
   }
 
   _burst(ghost) {
-    const color = ghost.kind === 'bat' ? 0xf97316 : ghost.kind === 'screamer' ? 0xff4a4a : ghost.golden ? 0xfbbf24 : 0xb4f5c8;
+    const k = ghost.kind;
+    const color =
+      k === 'bat' ? 0xf97316 : k === 'boss' ? 0xff4a4a : k === 'pumpkin' ? 0xffd36a : ghost.golden ? 0xfbbf24 : 0xb4f5c8;
     const origin = ghost.root.position.clone();
     origin.y += 0.9 * ghost.root.scale.y;
-    this._burstAt(origin, color, ghost.golden || ghost.kind === 'screamer' ? 24 : 14);
+    const count = k === 'boss' ? 44 : ghost.golden || k === 'pumpkin' ? 24 : 14;
+    this._burstAt(origin, color, count);
   }
 
   _burstAt(origin, color, count) {
@@ -1093,7 +1232,7 @@ export class GameScene {
     switch (g.state) {
       case 'rising': {
         const k = clamp01(g.t / rise);
-        g.root.position.y = lerp(HIDDEN_Y, UP_Y, easeOutCubic(k));
+        g.root.position.y = lerp(g.hiddenY, UP_Y, easeOutCubic(k));
         if (k >= 1) {
           g.state = 'up';
           g.t = 0;
@@ -1110,7 +1249,7 @@ export class GameScene {
         break;
       case 'sinking': {
         const k = clamp01(g.t / sink);
-        g.root.position.y = lerp(g.sinkFrom, HIDDEN_Y, easeInQuad(k));
+        g.root.position.y = lerp(g.sinkFrom, g.hiddenY, easeInQuad(k));
         if (k >= 1) {
           const wasGhost = g.kind === 'ghost';
           this._resetGhost(g);
@@ -1118,23 +1257,10 @@ export class GameScene {
         }
         break;
       }
-      case 'lunging': {
-        const k = clamp01(g.t / SCREAMER_LIFE);
-        const riseK = 0.22;
-        if (k < riseK) {
-          g.root.position.set(g.grave.x, lerp(HIDDEN_Y, UP_Y, easeOutCubic(k / riseK)), g.grave.z);
-        } else {
-          const e = easeInQuad((k - riseK) / (1 - riseK));
-          g.root.position.lerpVectors(g.lungeFrom, g.lungeTo, e);
-          g.root.scale.setScalar(1 + e * 2.4);
-        }
-        if (k >= 1) this._resetGhost(g);
-        break;
-      }
       case 'popping': {
         const k = clamp01(g.t / 0.14);
-        if (g.kind === 'bat') {
-          g.root.scale.setScalar((g.popFrom || 1) * (1 - k * 0.9)); // bats shrink away
+        if (g.kind === 'bat' || g.kind === 'pumpkin') {
+          g.root.scale.setScalar((g.popFrom || 1) * (1 - k * 0.9)); // bats and pumpkins shrink away
           if (k >= 1) this._resetGhost(g);
         } else {
           g.root.scale.setScalar((g.popFrom || 1) * (1 + k * 0.35));
@@ -1151,16 +1277,44 @@ export class GameScene {
       default:
         break;
     }
-    if (g.state !== 'idle' && g.state !== 'popping' && g.state !== 'lunging') {
+    if (g.state !== 'idle' && g.state !== 'popping') {
       g.root.rotation.z = sway * 0.06;
       g.root.rotation.y = Math.sin(time * 1.5 + g.phase) * 0.25;
       if (g.golden) g.crown.rotation.z += dt * 3;
+    }
+    // Boss hit reaction: a quick swell and shake.
+    if (g.hitFlash > 0 && g.state !== 'popping') {
+      g.hitFlash = Math.max(0, g.hitFlash - dt);
+      const f = g.hitFlash / 0.28;
+      g.root.scale.setScalar(BOSS_SCALE * (1 + 0.14 * f));
+      g.root.rotation.z += Math.sin(time * 70) * 0.18 * f;
     }
     if (g.kind === 'bat' && g.state !== 'idle') {
       const flap = Math.sin(time * 24 + g.phase) * 0.7;
       g.wings.forEach(({ pivot, side }) => {
         pivot.rotation.z = side * (0.25 + flap);
       });
+    }
+  }
+
+  /** Glow, light and sparkles that make the power-up pumpkin easy to spot. */
+  _updatePower(dt, time) {
+    const g = this.ghosts.find((x) => x.kind === 'pumpkin' && x.state !== 'idle');
+    if (!g) {
+      this.powerLight.intensity = 0;
+      return;
+    }
+    this.powerLight.position.set(g.root.position.x, g.root.position.y + 1, g.root.position.z + 0.8);
+    this.powerLight.intensity = 14 + Math.sin(time * 14) * 3;
+    this.powerGroup.rotation.y = Math.sin(time * 3) * 0.3;
+    this.powerHalo.material.opacity = 0.75 + Math.sin(time * 10) * 0.2;
+    this.sparkT -= dt;
+    if (this.sparkT <= 0 && g.state !== 'popping' && g.root.position.y > -0.4) {
+      this.sparkT = 0.06;
+      const o = g.root.position.clone();
+      o.x += (Math.random() - 0.5) * 1.2;
+      o.y += 0.4 + Math.random() * 0.8;
+      this._addParticle(o, new THREE.Vector3(0, 2.2 + Math.random(), 0), Math.random() < 0.5 ? 0xffe08a : 0xffffff, 0.6);
     }
   }
 
@@ -1317,6 +1471,22 @@ export class GameScene {
         const elapsed = ROUND_SECONDS - this.timeLeft;
         this.nextWitch -= dt;
         if (this.nextWitch <= 0 && !this.witch.active && this.timeLeft > 4) this._spawnWitch();
+
+        if (this.boostLeft > 0) {
+          this.boostLeft = Math.max(0, this.boostLeft - dt);
+          const left = Math.ceil(this.boostLeft);
+          if (left !== this.lastBoostShown) {
+            this.lastBoostShown = left;
+            this.cb.onBoost?.({ left });
+          }
+        }
+        this.nextPumpkin -= dt;
+        if (this.nextPumpkin <= 0 && this.boostLeft <= 0 && this.timeLeft > BOSS_WINDOW + 2) {
+          if (this._spawnPumpkin(d)) {
+            this.nextPumpkin = PUMPKIN_GAP[0] + Math.random() * (PUMPKIN_GAP[1] - PUMPKIN_GAP[0]);
+          }
+        }
+        if (!this.bossSpawned && this.timeLeft <= BOSS_WINDOW) this._spawnBoss();
         this.spawnTimer -= dt;
         if (this.spawnTimer <= 0) {
           this._spawnTarget(d, elapsed);
@@ -1328,6 +1498,7 @@ export class GameScene {
 
     this.ghosts.forEach((g) => this._updateGhost(g, dt, time));
     this._updateWitch(dt, time);
+    this._updatePower(dt, time);
     this._updateParticles(dt);
     this._updateGoo(dt);
     this._updateAtmosphere(dt, time);

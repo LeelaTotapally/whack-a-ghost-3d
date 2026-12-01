@@ -2,21 +2,24 @@
 
 ## Introduction
 
-Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.js. The player has 60 seconds to click or tap ghosts that pop up from the graves of a night-time graveyard. The scene should look spooky but stay readable. The game works with mouse and touch input.
+Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.js. The player has 60 seconds to whack ghosts that pop up from the graves of a night-time graveyard, while avoiding bats and chasing bonus characters. The scene looks spooky but stays readable. The game works with mouse and touch input.
 
 ## Glossary
 
 - **Game**: the whole single-page application.
 - **Scene**: the 3D graveyard rendered with Three.js.
 - **Grave**: one of the 9 spawn points arranged in a 3x3 grid.
-- **Ghost**: a target that rises out of a Grave, stays up briefly, then sinks back down.
+- **Ghost**: a normal (white) target that rises out of a Grave, stays up briefly, then sinks back down.
 - **Golden Ghost**: a rare Ghost variant worth 5 points.
 - **Round**: one 60-second play session.
-- **Best Score**: the highest final score saved in the browser.
-- **Bat**: a trap target that costs points when whacked.
 - **Warm-up**: the first 5 seconds of a Round.
-- **Screamer**: a rare Ghost that lunges at the camera.
+- **Bat**: a trap target that costs points when whacked.
 - **Witch**: a rare bonus character that flies across the top of the Scene on a broomstick.
+- **Combo**: the count of consecutive successful Ghost whacks.
+- **Power-up Pumpkin**: a rare glowing pumpkin that doubles points for 10 seconds when whacked.
+- **Boss**: a big Ghost with a red glow that appears in the last 10 seconds and takes 3 whacks.
+- **Mallet**: the Halloween mallet with a jack-o'-lantern head that replaces the cursor during a Round.
+- **Top Scores**: the 5 highest final scores saved in the browser. The highest is the Best Score.
 
 ## Requirements
 
@@ -33,17 +36,18 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 5. WHEN the viewport is narrow (portrait), THE Scene SHALL adjust the camera so all 9 Graves remain visible.
 6. WHEN the window is resized, THE Scene SHALL resize the canvas and keep the correct aspect ratio.
 
-### Requirement 2: Ghost pop-ups
+### Requirement 2: Ghost pop-ups and pace
 
-**User story:** As a player, I want ghosts to appear at random graves and disappear after a short time, so that I have to react quickly.
+**User story:** As a player, I want ghosts to pop up at random graves at a rising pace, so that I have to keep reacting faster.
 
 #### Acceptance criteria
 
-1. WHILE a Round is running, THE Game SHALL spawn Ghosts at randomly chosen Graves that do not already have a Ghost.
-2. WHEN a Ghost spawns, THE Ghost SHALL rise out of its Grave, stay visible for a short time, then sink back down.
-3. WHILE a Round is running, THE Game SHALL increase the pop-up speed over the Round. A Ghost SHALL stay up (rising, fully visible and sinking together) for about 0.8 seconds at the start of a Round, dropping to about 0.5 seconds at the end, and the gap between pop-ups SHALL shrink from about 0.9 seconds to about 0.3 seconds.
-4. DURING the first 5 seconds of a Round, THE Game SHALL show at most 1 Ghost at a time. AFTER 5 seconds, THE Game SHALL allow up to 2 Ghosts at the same time.
-5. WHEN a Round ends, THE Game SHALL stop spawning Ghosts and send any visible Ghost back down.
+1. WHILE a Round is running, THE Game SHALL spawn Ghosts at randomly chosen Graves that do not already hold a target.
+2. WHEN a Ghost spawns, THE Ghost SHALL rise out of its Grave, stay visible, then sink back down.
+3. A Ghost SHALL stay up (rising, fully visible and sinking together) for about 1.2 seconds at the start of a Round, dropping to about 0.8 seconds at the end.
+4. THE gap between pop-ups SHALL shrink over the Round, from about 1.1 seconds to about 0.45 seconds.
+5. DURING the Warm-up, THE Game SHALL show at most 1 Ghost at a time. AFTER the Warm-up, THE Game SHALL allow up to 2 Ghosts at the same time.
+6. WHEN a Round ends, THE Game SHALL stop spawning and send any visible target back down.
 
 ### Requirement 3: Whacking and scoring
 
@@ -51,28 +55,24 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 
 #### Acceptance criteria
 
-1. WHEN the player clicks or taps a visible Ghost during a Round, THE Game SHALL add 1 point to the score.
-2. WHEN a Ghost is whacked, THE Ghost SHALL disappear with a short pop effect (scale-up, fade and particles) and a scream (see Requirement 11).
-3. WHEN a Ghost is whacked, THE Game SHALL show a floating "+N" indicator at the hit position.
+1. WHEN the player clicks or taps a visible Ghost during a Round, THE Game SHALL add 1 point to the score (before any doubling).
+2. WHEN a Ghost is whacked, THE Ghost SHALL disappear with a short pop effect (scale-up, fade and particles).
+3. WHEN a target is whacked, THE Game SHALL show a floating indicator at the hit position.
 4. THE Game SHALL accept mouse and touch input through the same pointer handling.
-5. THE Game SHALL use a hit area slightly larger than the Ghost's visible body so that finger taps are forgiving.
-6. WHEN the player clicks or taps anywhere other than a Ghost, THE Game SHALL leave the score unchanged.
-7. WHILE no Round is running, THE Game SHALL ignore clicks and taps on the Scene.
+5. THE Game SHALL use a hit area slightly larger than a Ghost's visible body so that finger taps are forgiving.
+6. WHEN the player clicks or taps where there is no target, THE Game SHALL leave the score unchanged and break the Combo (see Requirement 21).
+7. WHILE no Round is running or the Round is paused, THE Game SHALL ignore clicks and taps on the Scene.
 
 ### Requirement 4: Golden Ghost
-
-**User story:** As a player, I want a rare high-value ghost, so that there is an extra reason to stay alert.
 
 #### Acceptance criteria
 
 1. WHEN a Ghost spawns, THE Game SHALL make it a Golden Ghost with a low probability (about 8%).
-2. THE Golden Ghost SHALL be visually distinct from a normal Ghost (gold color and a crown).
-3. WHEN a Golden Ghost is whacked, THE Game SHALL add 5 points to the score.
-4. THE Golden Ghost SHALL stay visible for a shorter time than a normal Ghost at the same point in the Round.
+2. THE Golden Ghost SHALL be visually distinct (gold color and a crown).
+3. WHEN a Golden Ghost is whacked, THE Game SHALL add 5 points (before any doubling).
+4. THE Golden Ghost SHALL stay visible for a shorter time than a normal Ghost.
 
 ### Requirement 5: Round timer
-
-**User story:** As a player, I want a clear 60-second countdown, so that I know how much time I have left.
 
 #### Acceptance criteria
 
@@ -80,49 +80,44 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 2. WHILE a Round is running, THE Game SHALL show the remaining whole seconds and the current score.
 3. WHILE fewer than 10 seconds remain, THE Game SHALL turn the timer blood-red and pulse it.
 4. WHEN the timer reaches 0, THE Game SHALL end the Round.
-5. WHILE the browser tab is in the background, THE Game SHALL NOT let a long frame gap skip time off the timer (frame delta is capped).
+5. WHILE the browser tab is in the background, THE Game SHALL NOT let a long frame gap skip time off the timer.
 
 ### Requirement 6: Game-over screen
-
-**User story:** As a player, I want to see my result and replay quickly, so that I can try to beat my score.
 
 #### Acceptance criteria
 
 1. WHEN a Round ends, THE Game SHALL show a game-over screen with the final score.
 2. WHEN the final score is higher than the saved Best Score, THE game-over screen SHALL tell the player they set a new best score.
-3. OTHERWISE, THE game-over screen SHALL show the saved Best Score.
-4. THE game-over screen SHALL provide a Play again button.
-5. WHEN the player activates Play again, THE Game SHALL start a new Round with score 0 and a full timer.
+3. OTHERWISE, THE game-over screen SHALL show the saved Best Score, and the player's rank if the score entered the Top Scores.
+4. THE game-over screen SHALL provide a Play again button, which starts a new Round with score 0 and a full timer.
 
-### Requirement 7: Best score persistence
+### Requirement 7: Top scores
 
-**User story:** As a player, I want my best score remembered, so that I can see my progress across visits.
+**User story:** As a player, I want to see my best results, so that I can try to beat them.
 
 #### Acceptance criteria
 
-1. WHEN a Round ends with a score higher than the saved Best Score, THE Game SHALL save the new Best Score in `localStorage`.
-2. WHEN the Game loads, THE Game SHALL read the Best Score from `localStorage` and default to 0 if none is stored.
-3. IF `localStorage` is unavailable or throws, THEN THE Game SHALL keep working and keep the Best Score in memory for the session.
+1. WHEN a Round ends with a score above 0, THE Game SHALL insert it into the Top Scores, keep only the 5 highest, and save them in `localStorage`.
+2. WHEN the Game loads, THE Game SHALL read the Top Scores from `localStorage`, and default to an empty list if none are stored.
+3. THE start screen SHALL list the Top Scores in order, with the Best Score highlighted.
+4. WHEN an earlier version's single best score is stored and no Top Scores exist, THE Game SHALL use it as the first entry.
+5. IF `localStorage` is unavailable or throws, THEN THE Game SHALL keep working and keep the Top Scores in memory for the session.
 
 ### Requirement 8: Start screen
 
-**User story:** As a player, I want a simple start screen, so that I know what the game is and can begin when ready.
-
 #### Acceptance criteria
 
-1. WHEN the Game loads, THE Game SHALL show a start screen with the title, a short instruction line, the Best Score and a Play button, over the rendered Scene.
+1. WHEN the Game loads, THE Game SHALL show a start screen with the title, a short instruction, the Top Scores and a Play button, over the rendered Scene.
 2. WHEN the player activates Play, THE Game SHALL hide the start screen and start a Round.
 3. THE start screen SHALL use the palette from Requirement 1.4 with clean, spooky styling.
 
 ### Requirement 9: Compatibility and deployment
 
-**User story:** As a player, I want the game to open in my browser without installing anything.
-
 #### Acceptance criteria
 
 1. THE Game SHALL run in current desktop and mobile browsers that support WebGL.
 2. IF WebGL is not available, THEN THE Game SHALL show a message explaining that WebGL is required.
-3. THE Game SHALL build to static files that can be hosted on any static host, including GitHub Pages under a sub-path.
+3. THE Game SHALL build to static files that can be hosted under a sub-path, including GitHub Pages.
 4. WHEN code is pushed to `main`, THE repository workflow SHALL build the Game and publish it to GitHub Pages.
 
 ### Requirement 10: Bats
@@ -134,51 +129,48 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 1. DURING the Warm-up, THE Game SHALL NOT spawn Bats.
 2. AFTER the Warm-up, THE Game SHALL also spawn Bats at free Graves, using the same rise, stay and sink motion as Ghosts. Regular Bat spawns SHALL keep at most 1 Bat visible at a time.
 3. THE Bat SHALL look clearly different from a Ghost (dark body, flapping wings, orange eyes).
-4. WHEN the player whacks a Bat, THE Game SHALL subtract 2 points from the score, and the score SHALL NOT go below 0.
-5. WHEN a Bat is whacked, THE Game SHALL show a floating "-2" indicator and play a sound that differs from the Ghost sounds.
-6. WHEN a Bat is not whacked, THE Game SHALL NOT change the score.
+4. WHEN the player whacks a Bat, THE Game SHALL subtract 2 points (never doubled), the score SHALL NOT go below 0, and the Combo SHALL break.
+5. WHEN a Bat is whacked, THE Game SHALL show a floating "-2" indicator and play a low buzz.
+6. WHEN a Ghost sinks back down without being whacked, AFTER the Warm-up, THE Game SHALL spawn a Bat from that same Grave right after, with a probability of about 30%.
+7. A follow-up Bat MAY bring the number of visible Bats to 2, never more. WHEN a Ghost is whacked, or the Round has ended, THE Game SHALL NOT spawn a follow-up Bat.
 
-### Requirement 11: Sound
+### Requirement 11: Sound effects
 
 **User story:** As a player, I want audio feedback, so that hits feel good and traps are obvious.
 
 #### Acceptance criteria
 
-1. WHEN a normal (white) Ghost is whacked, THE Game SHALL play a soft, wispy ghostly wail.
-2. WHEN a Golden Ghost is whacked, THE Game SHALL play a louder, higher-pitched shriek that is clearly different from the white Ghost's wail.
-3. WHEN a Bat is whacked, THE Game SHALL play a low buzz.
-3a. WHEN the Witch appears, THE Game SHALL play a witchy cackle.
-3b. WHEN a Screamer appears, THE Game SHALL play a harsh scream that differs from the other Ghost sounds.
-4. WHEN a Round ends, THE Game SHALL play a short game-over jingle.
-5. THE Game SHALL generate all sounds with WebAudio, without audio files.
-6. THE Game SHALL start audio only after a user gesture, to satisfy browser autoplay rules.
-7. THE Game SHALL show a mute/unmute button on screen at all times, and SHALL remember the choice in `localStorage`.
+1. WHEN any Ghost pops up from a Grave, THE Game SHALL play a loud pop.
+2. WHEN a white Ghost is whacked, THE Game SHALL play a short, soft "Boo!".
+3. WHEN a Golden Ghost pops up, THE Game SHALL also play a long, echoing "Boooo!". WHEN it is whacked, THE Game SHALL play a short bright hit sound.
+4. WHEN a Bat is whacked, THE Game SHALL play a low buzz.
+5. WHEN the Witch flies across, THE Game SHALL play a weird scream-laugh. WHEN she is whacked, THE Game SHALL play a high-pitched shriek.
+6. WHEN the Combo activates double points, THE Game SHALL play a rising chime.
+7. WHEN the Power-up Pumpkin pops up, THE Game SHALL play a soft sparkle. WHEN it is whacked, THE Game SHALL play a full sparkle.
+8. WHEN the Boss appears, THE Game SHALL play a deep growl. WHEN the Boss is hit, THE Game SHALL play a thud. WHEN it is defeated, THE Game SHALL play a big triumphant fanfare.
+9. WHEN a Round ends, THE Game SHALL play a short game-over jingle.
+10. THE Game SHALL generate all sounds with WebAudio, without audio files, and SHALL start audio only after a user gesture.
+11. THE Game SHALL show a mute/unmute button on screen at all times, which mutes every sound including the ambient loop, and SHALL remember the choice in `localStorage`.
 
 ### Requirement 12: Pause
-
-**User story:** As a player, I want to pause the round, so that I can step away without losing progress.
 
 #### Acceptance criteria
 
 1. WHILE a Round is running, THE Game SHALL show a pause button on screen.
 2. WHEN the player presses the pause button or the P key, THE Game SHALL pause the Round.
-3. WHILE paused, THE Game SHALL freeze the timer, spawning, Ghosts, Bats and effects, and SHALL ignore clicks on the Scene.
+3. WHILE paused, THE Game SHALL freeze the timer, spawning, Ghosts, Bats, bonus characters, power-up and effects, and SHALL ignore clicks on the Scene.
 4. WHILE paused, THE Game SHALL show a "Paused - tap to resume" overlay.
-5. WHEN the player taps the overlay, presses the resume button or presses P, THE Game SHALL resume the Round with the timer, score and all visible targets exactly as they were.
+5. WHEN the player taps the overlay, presses the resume button or presses P, THE Game SHALL resume the Round exactly where it stopped.
 
-### Requirement 13: Ambient atmosphere sound
-
-**User story:** As a player, I want a quiet spooky soundscape, so that the graveyard feels alive.
+### Requirement 13: Ambient sound
 
 #### Acceptance criteria
 
-1. AFTER the player first presses Play, THE Game SHALL loop a quiet background of wind, occasional distant thunder and an eerie music-box melody.
-2. THE ambient audio SHALL be generated with WebAudio and SHALL stay quieter than the effect sounds.
+1. AFTER the player first presses Play, THE Game SHALL loop a quiet background of wind howling, occasional distant thunder and an eerie music-box melody.
+2. THE ambient audio SHALL stay quieter than the effect sounds.
 3. WHEN the player mutes sound, THE Game SHALL silence the ambient audio too, and SHALL restore it on unmute.
 
 ### Requirement 14: Moonlight and lightning
-
-**User story:** As a player, I want the lighting to feel unstable, so that the scene feels haunted.
 
 #### Acceptance criteria
 
@@ -189,58 +181,93 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 
 ### Requirement 15: Scene dressing
 
+#### Acceptance criteria
+
 1. THE Scene SHALL include glowing jack-o'-lanterns with flickering light near the edges of the graveyard.
 2. THE Scene SHALL include bare, branching dead trees around the edges.
 
 ### Requirement 16: Ghost effects
 
-1. Ghosts SHALL have glowing eyes (green for normal Ghosts, gold-white for the Golden Ghost).
+#### Acceptance criteria
+
+1. Ghosts SHALL have glowing eyes (green for white Ghosts, gold-white for the Golden Ghost, red for the Boss).
 2. WHEN a Ghost is whacked, THE Game SHALL leave a fading green ectoplasm trail from the Ghost's position down into its Grave, plus a fading puddle on the ground.
 
 ### Requirement 17: Spooky UI
 
-1. THE title, score, timer and final score SHALL use a creepy display font (Creepster), bundled with the app so it works offline.
+#### Acceptance criteria
 
-### Requirement 18: Golden ghost entrance
+1. THE title, score, timer, status chips and final score SHALL use a creepy display font (Creepster), bundled with the app so it works offline.
+
+### Requirement 18: Golden Ghost entrance
+
+#### Acceptance criteria
 
 1. WHEN a Golden Ghost spawns, THE Game SHALL trigger a lightning flash and thunder roll with a golden tint.
 
 ### Requirement 19: Gravestone epitaphs
 
+#### Acceptance criteria
+
 1. EACH Grave SHALL show a short funny-creepy inscription, such as "RIP" and "HERE LIES AL B. BACK".
 2. THE inscriptions SHALL stay readable on every headstone style, using a small plaque on cross-style graves.
 
-### Requirement 20: Gameplay unchanged
-
-1. THE core game SHALL keep 60-second Rounds, +1 for a Ghost, +5 for a Golden Ghost and the same controls.
-2. THE atmosphere features SHALL NOT change round length, scoring or controls.
-
-### Requirement 10 (continued): Bats after a missed Ghost
-
-1. WHEN a Ghost sinks back down without being whacked, AFTER the Warm-up, THE Game SHALL spawn a Bat from that same Grave right after, with a probability of about 30%.
-2. THE follow-up Bat MAY bring the number of visible Bats to 2, but never more.
-3. WHEN a Ghost is whacked, or when the Round ends, THE Game SHALL NOT spawn a follow-up Bat.
-
-### Requirement 21: Screamer ghost
-
-**User story:** As a player, I want a rare jump-scare ghost, so that the game can surprise me.
-
-#### Acceptance criteria
-
-1. AFTER the Warm-up, THE Game SHALL occasionally (about 5% of Ghost spawns) spawn a Screamer, with at most 1 at a time. It counts toward the limit of visible Ghosts.
-2. WHEN a Screamer spawns, THE Screamer SHALL pop up and suddenly lunge toward the camera, growing larger, with glowing red eyes and a scream sound.
-3. THE Screamer SHALL disappear about 0.5 seconds after it spawns.
-4. WHEN the player whacks a Screamer, THE Game SHALL add 5 points.
-5. THE Screamer's sound SHALL respect the mute button.
-
-### Requirement 22: Witch
+### Requirement 20: Witch
 
 **User story:** As a player, I want a rare fast bonus target, so that there is a moment to chase.
 
 #### Acceptance criteria
 
-1. EVERY so often (first flight 12 to 22 seconds into the Round, then every 16 to 28 seconds, not in the last 4 seconds), THE Witch SHALL fly across the top of the Scene on a broomstick, crossing once in about 2.3 seconds.
-2. WHEN the Witch appears, THE Game SHALL play a witchy cackle that respects the mute button.
-3. WHEN the player whacks the Witch, THE Game SHALL add 10 points and the Witch SHALL disappear.
-4. THE Witch SHALL be an extra bonus character. Ghosts SHALL remain the main game.
-5. WHILE paused, THE Witch SHALL freeze with the rest of the Round.
+1. EVERY so often (first flight 12 to 22 seconds into the Round, then every 16 to 28 seconds, never in the last 4 seconds), THE Witch SHALL fly across the top of the Scene on a broomstick, crossing once in about 2.3 seconds.
+2. WHEN the Witch is whacked, THE Game SHALL add 10 points (before any doubling) and the Witch SHALL disappear.
+3. THE Witch SHALL be an extra bonus character. Ghosts SHALL remain the main game.
+
+### Requirement 21: Combo streak
+
+**User story:** As a player, I want a reward for whacking cleanly, so that accuracy pays off.
+
+#### Acceptance criteria
+
+1. THE Game SHALL count consecutive successful Ghost whacks (white and Golden).
+2. WHEN the Combo reaches 3, THE Game SHALL double all points gained until the Combo breaks, starting with that whack.
+3. THE Combo SHALL break WHEN the player clicks or taps where there is no target, or hits a Bat. The Combo SHALL reset at the start and end of a Round.
+4. THE Game SHALL show the current Combo on screen, and SHALL make it clear when double points are active.
+5. THE Combo bonus and the Power-up Pumpkin bonus SHALL NOT stack: points are doubled, never quadrupled.
+
+### Requirement 22: Power-up Pumpkin
+
+#### Acceptance criteria
+
+1. EVERY so often (first one 14 to 24 seconds into the Round, then every 20 to 32 seconds, never in the last 12 seconds, and never while a power-up is active), a glowing pumpkin SHALL pop up from a free Grave and stay a little longer than a Ghost.
+2. THE pumpkin SHALL be easy to spot, with a bright glow, a light and rising sparkles.
+3. WHEN the pumpkin is whacked, THE Game SHALL double all positive points for 10 seconds and show the time left on screen. WHEN it is whacked again during that time, the 10 seconds SHALL restart.
+4. THE pumpkin SHALL NOT score points itself and SHALL NOT affect the Combo.
+
+### Requirement 23: Boss Ghost
+
+#### Acceptance criteria
+
+1. WHEN 10 seconds or fewer remain in a Round, THE Game SHALL spawn one Boss, at the center Grave if it is free.
+2. THE Boss SHALL be clearly bigger than normal Ghosts (about twice the size), with a red glow and red eyes, and SHALL stay up until it is defeated or the Round ends.
+3. THE Boss SHALL take 3 whacks. Each of the first two SHALL give visible and audible feedback and show its remaining health on screen.
+4. WHEN the third whack lands, THE Game SHALL add 15 points (before any doubling), play a triumphant sound and the Boss SHALL disappear.
+5. IF the timer ends before the Boss is defeated, THEN THE Boss SHALL sink away and give no points.
+6. THE Boss SHALL NOT count toward the limit of visible Ghosts, and its whacks SHALL NOT change the Combo.
+
+### Requirement 24: Mallet
+
+**User story:** As a player, I want a fun whacking tool, so that every hit feels physical.
+
+#### Acceptance criteria
+
+1. WHILE a Round is running and not paused, THE Game SHALL hide the default cursor over the game area and show a Halloween Mallet with a jack-o'-lantern head following the mouse (or the finger on touch).
+2. WHEN the player clicks or taps, THE Mallet SHALL swing down with a quick animation, with its head landing on the pointer position.
+3. ON touch devices, THE Mallet SHALL fade out shortly after the finger lifts.
+4. OUTSIDE a running Round (start screen, game over, pause), THE Game SHALL show the normal cursor.
+
+### Requirement 25: Core game unchanged
+
+#### Acceptance criteria
+
+1. THE core game SHALL keep 60-second Rounds, +1 for a Ghost, +5 for a Golden Ghost and the same click or tap controls.
+2. THE atmosphere, sound and bonus features SHALL be additions on top of the core game.

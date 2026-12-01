@@ -4,11 +4,17 @@ import {
   unlockAudio,
   isMuted,
   setMuted as saveMuted,
-  playScream,
-  playShriek,
-  playScreamerScream,
-  playCackle,
-  playWitchZap,
+  playPop,
+  playBoo,
+  playBooooo,
+  playGoldHit,
+  playWitchLaugh,
+  playWitchShriek,
+  playComboChime,
+  playSparkle,
+  playBossGrowl,
+  playBossHit,
+  playBossDefeat,
   playBuzz,
   playGameOver,
   playThunder,
@@ -16,24 +22,35 @@ import {
   stopAmbience,
 } from './audio.js';
 
-const BEST_KEY = 'whack-a-ghost-3d:best';
+const SCORES_KEY = 'whack-a-ghost-3d:scores';
+const OLD_BEST_KEY = 'whack-a-ghost-3d:best'; // from earlier versions; migrated into the top list
+const TOP_N = 5;
 
-function loadBest() {
+/** Top scores, highest first. Falls back to the old single best score once. */
+function loadScores() {
   try {
-    const v = parseInt(localStorage.getItem(BEST_KEY), 10);
-    return Number.isFinite(v) && v > 0 ? v : 0;
+    const raw = JSON.parse(localStorage.getItem(SCORES_KEY));
+    if (Array.isArray(raw)) {
+      return raw.filter((v) => Number.isFinite(v) && v > 0).sort((a, b) => b - a).slice(0, TOP_N);
+    }
+    const old = parseInt(localStorage.getItem(OLD_BEST_KEY), 10);
+    return Number.isFinite(old) && old > 0 ? [old] : [];
   } catch {
-    return 0;
+    return [];
   }
 }
 
-function saveBest(v) {
+function saveScores(list) {
   try {
-    localStorage.setItem(BEST_KEY, String(v));
+    localStorage.setItem(SCORES_KEY, JSON.stringify(list));
   } catch {
-    /* storage unavailable (private mode etc.); best score just won't persist */
+    /* storage unavailable (private mode etc.); scores just won't persist */
   }
 }
+
+// The mallet's head centre, in its own box, when it is at the impact pose.
+const MALLET_HEAD_X = 40;
+const MALLET_HEAD_Y = 115;
 
 /** A random jagged bolt from the top of the screen, in a 100x100 viewBox. */
 function makeBolt() {
@@ -66,19 +83,27 @@ function makeBolt() {
 export default function App() {
   const mountRef = useRef(null);
   const gameRef = useRef(null);
-  const bestRef = useRef(loadBest());
+  const scoresRef = useRef(loadScores());
+  const malletRef = useRef(null);
+  const malletInnerRef = useRef(null);
 
   const [phase, setPhase] = useState('start'); // start | playing | over
   const [score, setScore] = useState(0);
   const [time, setTime] = useState(ROUND_SECONDS);
-  const [best, setBest] = useState(bestRef.current);
+  const [scores, setScores] = useState(scoresRef.current);
   const [newBest, setNewBest] = useState(false);
+  const [rank, setRank] = useState(-1);
   const [pops, setPops] = useState([]);
   const [webglError, setWebglError] = useState(false);
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(isMuted());
   const [bolt, setBolt] = useState(null);
+  const [combo, setCombo] = useState({ streak: 0, active: false });
+  const [boost, setBoost] = useState(0);
+  const [boss, setBoss] = useState(null);
   const timersRef = useRef([]);
+
+  const best = scores[0] || 0;
 
   useEffect(() => {
     let game;
@@ -87,9 +112,22 @@ export default function App() {
         onScore: setScore,
         onTime: setTime,
         onPause: setPaused,
+        onCombo: ({ streak, active, activated }) => {
+          setCombo({ streak, active });
+          if (activated) playComboChime();
+        },
+        onBoost: ({ left }) => setBoost(left),
+        onBoss: setBoss,
         onSpawn: ({ kind }) => {
-          if (kind === 'witch') playCackle();
-          else if (kind === 'screamer') playScreamerScream();
+          if (kind === 'ghost') playPop();
+          else if (kind === 'golden') {
+            playPop();
+            playBooooo();
+          } else if (kind === 'boss') {
+            playPop();
+            playBossGrowl();
+          } else if (kind === 'pumpkin') playSparkle(true);
+          else if (kind === 'witch') playWitchLaugh();
         },
         onLightning: ({ golden, delay }) => {
           const id = Math.random();
@@ -99,24 +137,50 @@ export default function App() {
             setTimeout(() => playThunder(golden ? 1 : 0.7), delay * 1000)
           );
         },
-        onWhack: ({ kind, points, x, y, golden }) => {
-          if (kind === 'bat') playBuzz();
-          else if (kind === 'witch') playWitchZap();
-          else if (golden) playShriek();
-          else playScream();
+        onWhack: ({ kind, points, mult, hit, defeated, x, y, golden }) => {
+          let text;
+          let cls = '';
+          if (hit) {
+            playBossHit();
+            text = 'HIT!';
+            cls = 'bad';
+          } else if (kind === 'bat') {
+            playBuzz();
+            text = `\u2212${-points}`;
+            cls = 'bad';
+          } else if (kind === 'pumpkin') {
+            playSparkle();
+            text = '\u00D72 POINTS!';
+            cls = 'gold';
+          } else if (kind === 'witch') {
+            playWitchShriek();
+            text = `+${points}`;
+            cls = 'witch';
+          } else if (kind === 'boss') {
+            if (defeated) playBossDefeat();
+            text = `+${points}`;
+            cls = 'witch';
+          } else {
+            if (golden) playGoldHit();
+            else playBoo();
+            text = `+${points}`;
+            cls = golden ? 'gold' : '';
+          }
+          if (mult === 2 && points > 0) cls += ' double';
           const id = performance.now() + Math.random();
-          setPops((p) => [...p, { id, points, x, y, golden: golden || kind === 'screamer', bad: kind === 'bat', witch: kind === 'witch' }]);
+          setPops((p) => [...p, { id, text, cls, x, y }]);
           setTimeout(() => setPops((p) => p.filter((q) => q.id !== id)), 800);
         },
         onEnd: (finalScore) => {
           playGameOver();
           setPaused(false);
-          const isBest = finalScore > bestRef.current;
-          if (isBest) {
-            bestRef.current = finalScore;
-            saveBest(finalScore);
-            setBest(finalScore);
-          }
+          const prev = scoresRef.current;
+          const isBest = finalScore > (prev[0] || 0);
+          const next = finalScore > 0 ? [...prev, finalScore].sort((a, b) => b - a).slice(0, TOP_N) : prev;
+          scoresRef.current = next;
+          saveScores(next);
+          setScores(next);
+          setRank(finalScore > 0 ? next.indexOf(finalScore) : -1);
           setNewBest(isBest);
           setPhase('over');
         },
@@ -139,6 +203,7 @@ export default function App() {
     unlockAudio();
     startAmbience();
     setNewBest(false);
+    setRank(-1);
     setPops([]);
     setPhase('playing');
     gameRef.current?.start();
@@ -169,6 +234,49 @@ export default function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [phase]);
+
+  // The mallet replaces the cursor over the game while a round is running.
+  const malletActive = phase === 'playing' && !paused;
+  useEffect(() => {
+    const stage = mountRef.current;
+    const el = malletRef.current;
+    const inner = malletInnerRef.current;
+    if (!stage || !el || !inner) return undefined;
+    stage.classList.toggle('no-cursor', malletActive);
+    el.style.opacity = '0';
+    if (!malletActive) return undefined;
+
+    let hideTimer;
+    const place = (e) => {
+      el.style.transform = `translate(${e.clientX - MALLET_HEAD_X}px, ${e.clientY - MALLET_HEAD_Y}px)`;
+      el.style.opacity = '1';
+      clearTimeout(hideTimer);
+    };
+    const onDown = (e) => {
+      place(e);
+      inner.classList.remove('swing');
+      void inner.offsetWidth; // restart the animation
+      inner.classList.add('swing');
+    };
+    const onUp = (e) => {
+      if (e.pointerType === 'touch') hideTimer = setTimeout(() => (el.style.opacity = '0'), 600);
+    };
+    const onLeave = () => {
+      el.style.opacity = '0';
+    };
+    stage.addEventListener('pointermove', place);
+    stage.addEventListener('pointerdown', onDown);
+    stage.addEventListener('pointerup', onUp);
+    stage.addEventListener('pointerleave', onLeave);
+    return () => {
+      clearTimeout(hideTimer);
+      stage.classList.remove('no-cursor');
+      stage.removeEventListener('pointermove', place);
+      stage.removeEventListener('pointerdown', onDown);
+      stage.removeEventListener('pointerup', onUp);
+      stage.removeEventListener('pointerleave', onLeave);
+    };
+  }, [malletActive]);
 
   const urgent = phase === 'playing' && time < 10;
 
@@ -212,13 +320,27 @@ export default function App() {
         </div>
       )}
 
+      {phase === 'playing' && (combo.streak > 0 || boost > 0 || boss) && (
+        <div className="status-row" aria-live="off">
+          {combo.streak > 0 && (
+            <div className={`chip combo ${combo.active ? 'active' : ''}`}>
+              Combo {combo.streak}
+              {combo.active ? ' \u00B7 \u00D72 points!' : ' / 3'}
+            </div>
+          )}
+          {boost > 0 && <div className="chip boost">Pumpkin power \u00D72 \u00B7 {boost}s</div>}
+          {boss && (
+            <div className="chip boss">
+              BOSS {'\u2665'.repeat(boss.hp)}
+              {'\u2661'.repeat(boss.max - boss.hp)}
+            </div>
+          )}
+        </div>
+      )}
+
       {pops.map((p) => (
-        <div
-          key={p.id}
-          className={`pop ${p.golden ? 'gold' : ''} ${p.bad ? 'bad' : ''} ${p.witch ? 'witch' : ''}`}
-          style={{ left: p.x, top: p.y }}
-        >
-          {p.points > 0 ? `+${p.points}` : `\u2212${-p.points}`}
+        <div key={p.id} className={`pop ${p.cls}`} style={{ left: p.x, top: p.y }}>
+          {p.text}
         </div>
       ))}
 
@@ -265,11 +387,26 @@ export default function App() {
               Whack-a-Ghost <span>3D</span>
             </h1>
             <p className="hint">
-              Tap the ghosts as they rise from the graves. The <b className="goldtxt">golden ghost</b> is worth 5, and
-              the witch on her broom is worth 10. Avoid the <b className="battxt">bats</b>: hitting one costs 2
-              points. You have {ROUND_SECONDS} seconds. Press P to pause.
+              Whack the ghosts as they rise from the graves. <b className="goldtxt">Golden ghost</b> +5, the witch on
+              her broom +10, and a boss in the last 10 seconds. Three ghosts in a row doubles your points, and so does
+              the glowing pumpkin. Avoid the <b className="battxt">bats</b> (&minus;2). {ROUND_SECONDS} seconds. P pauses.
             </p>
-            <div className="best">Best score: <b>{best}</b></div>
+            <div className="scores">
+              <div className="scores-title">Top scores</div>
+              {scores.length ? (
+                <ol>
+                  {scores.map((v, i) => (
+                    <li key={i} className={i === 0 ? 'top' : ''}>
+                      <span className="rank">{i + 1}.</span>
+                      <span className="val">{v}</span>
+                      {i === 0 && <span className="tag">best</span>}
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <div className="none">No scores yet</div>
+              )}
+            </div>
             <button className="btn" onClick={startGame} autoFocus>
               Play
             </button>
@@ -286,7 +423,10 @@ export default function App() {
             {newBest ? (
               <div className="newbest">New best score!</div>
             ) : (
-              <div className="best">Best score: <b>{best}</b></div>
+              <>
+                <div className="best">Best score: <b>{best}</b></div>
+                {rank >= 0 && <div className="rankline">You are #{rank + 1} in the top {TOP_N}</div>}
+              </>
             )}
             <button className="btn" onClick={startGame} autoFocus>
               Play again
@@ -294,6 +434,29 @@ export default function App() {
           </div>
         </div>
       )}
+
+      <div className="mallet" ref={malletRef} aria-hidden="true">
+        <svg className="mallet-inner" ref={malletInnerRef} viewBox="0 0 150 170" width="150" height="170">
+          <defs>
+            <radialGradient id="malletPumpkin" cx="38%" cy="32%" r="75%">
+              <stop offset="0" stopColor="#fdba74" />
+              <stop offset="1" stopColor="#ea580c" />
+            </radialGradient>
+          </defs>
+          <line x1="60" y1="100" x2="132" y2="22" stroke="#5a3719" strokeWidth="12" strokeLinecap="round" />
+          <line x1="60" y1="100" x2="132" y2="22" stroke="#8a5a30" strokeWidth="4" strokeLinecap="round" />
+          <line x1="114" y1="42" x2="134" y2="20" stroke="#1f120a" strokeWidth="13" strokeLinecap="round" />
+          <ellipse cx="40" cy="115" rx="40" ry="33" fill="url(#malletPumpkin)" stroke="#9a3412" strokeWidth="2" />
+          <path d="M40 82 C26 100 26 130 40 148" fill="none" stroke="#c2410c" strokeWidth="2" />
+          <path d="M40 82 C54 100 54 130 40 148" fill="none" stroke="#c2410c" strokeWidth="2" />
+          <path d="M22 88 C8 105 10 128 24 142" fill="none" stroke="#c2410c" strokeWidth="1.5" />
+          <path d="M58 88 C72 105 70 128 56 142" fill="none" stroke="#c2410c" strokeWidth="1.5" />
+          <path d="M36 84 Q38 72 50 70" fill="none" stroke="#3f5a1e" strokeWidth="7" strokeLinecap="round" />
+          <polygon points="21,106 35,106 28,93" fill="#ffd36a" stroke="#7c2d12" strokeWidth="2" />
+          <polygon points="45,106 59,106 52,93" fill="#ffd36a" stroke="#7c2d12" strokeWidth="2" />
+          <polygon points="18,119 27,126 33,118 40,127 47,118 53,126 62,119 57,135 40,141 23,135" fill="#ffd36a" stroke="#7c2d12" strokeWidth="2" />
+        </svg>
+      </div>
     </div>
   );
 }
