@@ -160,6 +160,22 @@ All sounds are synthesized with oscillators, noise and gain envelopes, and go th
 ## Atmosphere
 
 - **Moon flicker:** each frame, moon intensity comes from a slow sine, a small fast flicker and a rare slow dip. The hemisphere light follows slightly.
+- **Escalating atmosphere:** one value, `tension` (0 calm to 1 climax), is computed from round progress by `tensionAt(p)`: 0 to 0.1 over the first 30% of the round, 0.1 to 0.8 until 10 seconds remain, then 0.8 to 1. It is smoothed each frame (and frozen while paused) and drives everything below. It resets to 0 when a round starts.
+
+  | Effect | Calm (0) | Climax (1) |
+  | --- | --- | --- |
+  | Fog density | 0.022 | 0.056 |
+  | `red = clamp((tension - 0.1) / 0.7)` | 0 | 1 (reached when 10 s remain) |
+  | Background and fog color | `#0D0B1A` | `#230710` |
+  | Moonlight color | pale blue `#9DB8FF` | red `#FF4A3A` (and 12% dimmer) |
+  | Hemisphere sky color | `#6B5FB0` | `#9A2A3C` |
+  | Lightning gap | 14 to 30 s | 30% of that, about 4 to 9 s. A pending strike is capped to the current maximum gap, so it speeds up mid-round |
+  | Music beat | 0.64 s | 0.27 s |
+  | Wind level | 1x | 1.9x |
+  | Distant thunder gap | 14 to 30 s | 40% of that |
+  | Drone and clashing notes | none | low 55 Hz throb (55 and 58 Hz beating) from tension 0.3, tritone notes from 0.5, more detuned notes |
+
+  The camera looks down at the ground, so the 3D moon is off screen. The engine reports `onAtmosphere({tension, red})`, and React sets the CSS variables `--tension` and `--red` on the app root (no re-render). A DOM moon disc (pale and blood layers cross-faded by `--red`) sits top-left, and a red vignette fades in with `--tension`. The same callback calls `setAmbienceTension(tension)` in `audio.js`, which changes the music tempo, wind and thunder, and fades in the drone. The 3D moon mesh and glow are also tinted for consistency.
 - **Lightning:** a countdown on `gameTime` (14 to 30 s) starts a flash (two quick pulses then a decay) that adds light and tints the background and fog. `onLightning({golden, delay})` makes React draw a random SVG bolt and play thunder after `delay`. With `prefers-reduced-motion` the 3D flash is scaled to 30%.
 - **Ghost eyes and ectoplasm:** per-ghost eye and halo materials, placed on the head surface. On a whack, 11 additive green sprites spawn in a column and fade over about 1.5 s, plus a puddle that fades over 2.2 s. Bats and pumpkins leave none.
 - **UI font:** `@fontsource/creepster` is imported in `main.jsx`. The timer turns `#e11d2e` and pulses when fewer than 10 seconds remain.

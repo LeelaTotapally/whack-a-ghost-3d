@@ -174,7 +174,7 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 #### Acceptance criteria
 
 1. THE Scene SHALL dim and flicker the moonlight gently, keeping Graves and Ghosts readable.
-2. EVERY so often (roughly every 14 to 30 seconds), THE Game SHALL flash lightning: a brief brightening of the Scene, a bolt across the sky, and a thunder sound shortly after.
+2. EVERY so often, THE Game SHALL flash lightning: a brief brightening of the Scene, a bolt across the sky, and a thunder sound shortly after. At the start of a Round the gap SHALL be roughly 14 to 30 seconds, and it SHALL shrink as the Round goes on (see Requirement 24).
 3. WHEN the user prefers reduced motion, THE Game SHALL reduce the strength of the flashes.
 4. WHILE paused, THE lightning schedule SHALL freeze with the rest of the Round.
 
@@ -253,7 +253,22 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 5. IF the timer ends before the Boss is defeated, THEN THE Boss SHALL sink away and give no points.
 6. THE Boss SHALL NOT count toward the limit of visible Ghosts, and its whacks SHALL NOT change the Combo.
 
-### Requirement 24: Core game unchanged
+### Requirement 24: Escalating atmosphere
+
+**User story:** As a player, I want the graveyard to get scarier as the round goes on, so that the end of the round feels tense.
+
+#### Acceptance criteria
+
+1. AT the start of a Round, THE Scene SHALL be a calm night: a pale moon, light fog and slow ambient music.
+2. AROUND the halfway point, THE fog SHALL be visibly thicker, THE moon SHALL have started turning red, and THE music SHALL have picked up speed.
+3. IN the last 10 seconds, THE moon SHALL be blood-red, THE fog SHALL be thick, THE music SHALL be fast and tense, and lightning SHALL be more frequent (about every 5 to 10 seconds).
+4. THE changes SHALL build gradually and smoothly during the Round, and SHALL start again from calm when a new Round starts.
+5. THE moon SHALL be visible on screen as a disc that fades from pale to blood-red, and the moonlight, sky and fog SHALL take on a red tint as it does.
+6. AS tension rises, THE ambient audio SHALL also get louder wind, more frequent distant thunder, an uneasy low drone and clashing notes.
+7. WHILE paused, THE atmosphere SHALL stay where it is.
+8. THE changes SHALL affect only atmosphere. Gameplay, scoring, pace and controls SHALL NOT change. THE Scene SHALL stay readable even at full tension.
+
+### Requirement 25: Core game unchanged
 
 #### Acceptance criteria
 
