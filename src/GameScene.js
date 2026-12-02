@@ -15,10 +15,16 @@ const EYE_HALO_OPACITY = 0.4;
 export const WARMUP_SECONDS = 5;
 const MAX_GHOSTS_WARMUP = 1;
 const MAX_GHOSTS = 2;
-const MAX_WITCHES = 1;
-const WITCH_CHANCE = 0.3; // chance that a spawn is a witch (after warm-up)
-const MAX_WITCHES_REVENGE = 2; // a witch that follows a missed ghost may bring the total to 2
-const REVENGE_WITCH_CHANCE = 0.3; // chance of a witch after a ghost sinks unwhacked
+const MAX_WITCHES = 2;
+const WITCH_CHANCE = 0.4; // chance that a spawn is a witch (after warm-up)
+const MAX_WITCHES_REVENGE = 3; // a witch that follows a missed ghost may bring the total to 3
+const REVENGE_WITCH_CHANCE = 0.45; // chance of a witch after a ghost sinks unwhacked
+const WITCH_NEAR_GHOST = 0.7; // chance that a new witch pops up right beside a ghost, to catch a quick tap
+
+// Now and then a ghost and a witch that are both up trade graves.
+const SWAP_CHECK_EVERY = 0.4; // seconds between swap checks
+const SWAP_CHANCE = 0.4; // chance per check when a ghost and a witch are both up
+const SWAP_SECONDS = 0.35;
 
 const COMBO_THRESHOLD = 3; // consecutive ghost whacks that activate double points
 const POWER_SECONDS = 10; // how long the power-up pumpkin doubles points
@@ -336,6 +342,7 @@ export class GameScene {
    * @param {object} cb callbacks: onScore(score), onTime(secondsLeft),
    *   onWhack({kind, points, x, y, golden}), onEnd(finalScore), onPause(paused),
    *   onLightning({golden, delay, strength}) where delay is seconds until the thunder is heard,
+   *   onSwap() when a ghost and a witch trade graves,
    *   onSpawn({kind}) for ghost/golden/boss/pumpkin/witch (the witch is a trap that curses you if whacked), onCombo({streak, active, activated, broke}),
    *   onBoost({left}) seconds of double points left, onBoss({hp, max}) or null,
    *   onFreeze({left, started}) or null while time is frozen, onAtmosphere({tension, red}) as the graveyard gets scarier, onCurse({type, left, started}) or null
@@ -374,6 +381,7 @@ export class GameScene {
     this.flipRate = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 30 : 4;
     this.ghostTime = 0; // like gameTime, but it stands still while time is frozen
     this.shakeT = 0;
+    this.nextSwapCheck = SWAP_CHECK_EVERY;
     this.curse = null; // { type: 'speed' | 'fog', left }
     this.lastCurseShown = 0;
     this.curseFogK = 0;
@@ -1002,6 +1010,7 @@ export class GameScene {
         hiddenY: HIDDEN_Y,
         hp: 0,
         hitFlash: 0,
+        swap: null,
         attached: null,
         crown,
         ghostGroup,
@@ -1141,6 +1150,7 @@ export class GameScene {
     g.hiddenY = HIDDEN_Y;
     g.hp = 0;
     g.hitFlash = 0;
+    g.swap = null;
     g.power = null;
     g.deco.visible = false;
     g.root.position.set(g.grave.x, HIDDEN_Y, g.grave.z);
@@ -1150,9 +1160,95 @@ export class GameScene {
     g.haloMat.opacity = EYE_HALO_OPACITY;
   }
 
+  /** Distance from the point (px, pz) to the straight line segment (ax, az)-(bx, bz). */
+  _segDist(px, pz, ax, az, bx, bz) {
+    const dx = bx - ax;
+    const dz = bz - az;
+    const len2 = dx * dx + dz * dz || 1;
+    const t = clamp01(((px - ax) * dx + (pz - az) * dz) / len2);
+    return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
+  }
+
+  /** True if some target is standing in, sliding into, or sliding across this grave. */
+  _occupied(grave) {
+    return this.ghosts.some((s) => {
+      if (s.state === 'idle') return false;
+      const near = (x, z) => Math.abs(x - grave.x) < 1 && Math.abs(z - grave.z) < 1;
+      if (near(s.root.position.x, s.root.position.z)) return true;
+      return !!s.swap && (near(s.swap.toX, s.swap.toZ) || this._segDist(grave.x, grave.z, s.swap.fromX, s.swap.fromZ, s.swap.toX, s.swap.toZ) < 1.4);
+    });
+  }
+
+  /** Idle slots whose own grave is really empty (a swapped target may be standing in it). */
+  _freeSlots() {
+    return this.ghosts.filter((g) => g.state === 'idle' && !this._occupied(g.grave));
+  }
+
+  /** Every so often, a ghost and a witch that are both up slide across and trade graves. */
+  _maybeSwap() {
+    const up = (x) => (x.state === 'rising' || x.state === 'up') && !x.swap;
+    const ghosts = this.ghosts.filter((x) => (x.kind === 'ghost' || x.kind === 'mini') && up(x));
+    const witches = this.ghosts.filter((x) => x.kind === 'witch' && up(x));
+    if (!ghosts.length || !witches.length || Math.random() >= SWAP_CHANCE) return;
+    if (this.ghosts.some((x) => x.swap)) return; // one swap at a time
+    const a = ghosts[Math.floor(Math.random() * ghosts.length)];
+    const b = witches[Math.floor(Math.random() * witches.length)];
+    // The straight path between the two graves must be clear of every other target (the boss is wide).
+    const blocked = this.ghosts.some(
+      (x) =>
+        x !== a &&
+        x !== b &&
+        x.state !== 'idle' &&
+        this._segDist(x.root.position.x, x.root.position.z, a.root.position.x, a.root.position.z, b.root.position.x, b.root.position.z) <
+          (x.kind === 'boss' ? 2.4 : 1.5)
+    );
+    if (blocked) return;
+    const ax = a.root.position.x;
+    const az = a.root.position.z;
+    const bx = b.root.position.x;
+    const bz = b.root.position.z;
+    // both bulge to the same "side" of their own direction of travel, which are opposite sides in the world
+    a.swap = { fromX: ax, fromZ: az, toX: bx, toZ: bz, t: 0, side: 1 };
+    b.swap = { fromX: bx, fromZ: bz, toX: ax, toZ: az, t: 0, side: 1 };
+    // little puffs where they were, so the trade is easy to notice
+    this._burstAt(new THREE.Vector3(ax, 0.6, az), 0xa78bfa, 8);
+    this._burstAt(new THREE.Vector3(bx, 0.6, bz), 0x4ade80, 8);
+    this.cb.onSwap?.();
+  }
+
+  _updateSwaps(dt) {
+    this.ghosts.forEach((g) => {
+      if (!g.swap) return;
+      const w = g.swap;
+      w.t += dt;
+      const k = clamp01(w.t / SWAP_SECONDS);
+      const e = k * k * (3 - 2 * k);
+      // they pass each other on opposite sides (at right angles to their path) instead of walking through one another
+      const dx = w.toX - w.fromX;
+      const dz = w.toZ - w.fromZ;
+      const len = Math.hypot(dx, dz) || 1;
+      const bulge = w.side * Math.sin(k * Math.PI) * 0.9;
+      g.root.position.x = lerp(w.fromX, w.toX, e) + (-dz / len) * bulge;
+      g.root.position.z = lerp(w.fromZ, w.toZ, e) + (dx / len) * bulge;
+      if (k >= 1) {
+        g.root.position.x = w.toX;
+        g.root.position.z = w.toZ;
+        g.swap = null;
+      }
+    });
+  }
+
+  /** A free slot right beside a ghost that is up, so the witch is easy to tap by mistake. */
+  _slotNearGhost(free) {
+    if (Math.random() >= WITCH_NEAR_GHOST) return null;
+    const ghosts = this.ghosts.filter((x) => (x.kind === 'ghost' || x.kind === 'mini') && (x.state === 'rising' || x.state === 'up'));
+    const close = free.filter((f) => ghosts.some((x) => Math.abs(x.root.position.x - f.grave.x) < 3.3 && Math.abs(x.root.position.z - f.grave.z) < 3.3));
+    return close.length ? close[Math.floor(Math.random() * close.length)] : null;
+  }
+
   /** Picks what to spawn (ghost or witch) and where, respecting the caps. */
   _spawnTarget(d, elapsed) {
-    const free = this.ghosts.filter((g) => g.state === 'idle');
+    const free = this._freeSlots();
     if (!free.length) return;
 
     const live = this.ghosts.filter((g) => g.state !== 'idle');
@@ -1167,7 +1263,7 @@ export class GameScene {
     else if (witchesAllowed) kind = 'witch';
     if (!kind) return;
 
-    const g = free[Math.floor(Math.random() * free.length)];
+    const g = (kind === 'witch' && this._slotNearGhost(free)) || free[Math.floor(Math.random() * free.length)];
     g.kind = kind;
     g.ghostGroup.visible = kind === 'ghost';
     g.witchGroup.visible = kind === 'witch';
@@ -1231,7 +1327,7 @@ export class GameScene {
     const i = parent.grave.index;
     const row = Math.floor(i / 3);
     const col = i % 3;
-    const free = this.ghosts.filter((g) => g.state === 'idle');
+    const free = this._freeSlots();
     const shuffle = (a) => a.sort(() => Math.random() - 0.5);
     const near = shuffle(free.filter((g) => Math.abs(Math.floor(g.grave.index / 3) - row) <= 1 && Math.abs((g.grave.index % 3) - col) <= 1));
     const far = shuffle(free.filter((g) => !near.includes(g)));
@@ -1325,7 +1421,7 @@ export class GameScene {
 
   /** The boss: a big red-glowing ghost that needs 3 whacks. Returns false if no grave is free yet. */
   _spawnBoss() {
-    const free = this.ghosts.filter((g) => g.state === 'idle');
+    const free = this._freeSlots();
     if (!free.length) return false;
     const g = free.find((x) => x.grave.index === 4) || free[Math.floor(Math.random() * free.length)];
     g.kind = 'boss';
@@ -1356,7 +1452,7 @@ export class GameScene {
 
   /** The glowing power-up pumpkin pops up from a random free grave. */
   _spawnPumpkin(d) {
-    const free = this.ghosts.filter((g) => g.state === 'idle');
+    const free = this._freeSlots();
     if (!free.length) return false;
     const g = free[Math.floor(Math.random() * free.length)];
     g.kind = 'pumpkin';
@@ -1378,12 +1474,13 @@ export class GameScene {
   }
 
   /** After a ghost sinks unwhacked, a witch may pop up from the same grave. */
-  _revengeWitch(g) {
+  _revengeWitch(g, x = g.grave.x, z = g.grave.z) {
     const elapsed = ROUND_SECONDS - this.timeLeft;
     if (!this.running || this.paused || elapsed < WARMUP_SECONDS) return;
     if (Math.random() >= REVENGE_WITCH_CHANCE) return;
     const witchesUp = this.ghosts.filter((x) => x.state !== 'idle' && x.kind === 'witch').length;
     if (witchesUp >= MAX_WITCHES_REVENGE) return;
+    if (this._occupied({ x, z })) return; // something is sliding through this grave
     const d = this.curDiff;
     g.kind = 'witch';
     g.golden = false;
@@ -1394,7 +1491,7 @@ export class GameScene {
     g.t = 0;
     g.root.visible = true;
     g.root.scale.setScalar(1);
-    g.root.position.set(g.grave.x, HIDDEN_Y, g.grave.z);
+    g.root.position.set(x, HIDDEN_Y, z);
     this.cb.onSpawn?.({ kind: 'witch' });
   }
 
@@ -1570,8 +1667,10 @@ export class GameScene {
         g.root.position.y = lerp(g.sinkFrom, g.hiddenY, easeInQuad(k));
         if (k >= 1) {
           const wasGhost = g.kind === 'ghost';
+          // where it really was (or was sliding to): not necessarily its own grave after a swap
+          const spot = g.swap ? { x: g.swap.toX, z: g.swap.toZ } : { x: g.root.position.x, z: g.root.position.z };
           this._resetGhost(g);
-          if (wasGhost) this._revengeWitch(g);
+          if (wasGhost) this._revengeWitch(g, spot.x, spot.z);
         }
         break;
       }
@@ -1878,6 +1977,11 @@ export class GameScene {
             this.cb.onBoost?.({ left });
           }
         }
+        this.nextSwapCheck -= gdt;
+        if (this.nextSwapCheck <= 0) {
+          this.nextSwapCheck = SWAP_CHECK_EVERY;
+          if (elapsed >= WARMUP_SECONDS) this._maybeSwap();
+        }
         this.nextPumpkin -= gdt;
         if (this.nextPumpkin <= 0 && this.boostLeft <= 0 && this.timeLeft > BOSS_WINDOW + 2) {
           if (this._spawnPumpkin(d)) {
@@ -1894,6 +1998,7 @@ export class GameScene {
       }
     }
 
+    this._updateSwaps(gdt);
     this.ghosts.forEach((g) => this._updateGhost(g, dt, this.ghostTime));
     this._updateHouse(dt, time);
     this._updatePower(dt, time);

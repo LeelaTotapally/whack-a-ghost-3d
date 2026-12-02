@@ -311,6 +311,30 @@ export function playIceChime() {
   noiseBurst({ start: 0.02, dur: 0.5, gain: 0.05, freq: 7000, q: 0.8, filterType: 'highpass', attack: 0.01 });
 }
 
+/** A quick whoosh with a little wobble when a ghost and a witch trade graves. */
+export function playSwap() {
+  if (!ctx || muted) return;
+  const t0 = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = getNoise();
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.Q.value = 2;
+  bp.frequency.setValueAtTime(500, t0);
+  bp.frequency.exponentialRampToValueAtTime(2600, t0 + 0.32);
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, t0);
+  amp.gain.exponentialRampToValueAtTime(0.22, t0 + 0.08);
+  amp.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.38);
+  src.connect(bp);
+  bp.connect(amp);
+  amp.connect(master);
+  src.start(t0, Math.random() * 2);
+  src.stop(t0 + 0.45);
+  tone({ type: 'triangle', from: 380, to: 760, dur: 0.18, gain: 0.08, vibrato: { rate: 14, depth: 30 } });
+  tone({ type: 'triangle', from: 760, to: 380, start: 0.16, dur: 0.18, gain: 0.08, vibrato: { rate: 14, depth: 30 } });
+}
+
 /** Rising chime when the double-points combo activates. */
 export function playComboChime() {
   [784, 988, 1175, 1568].forEach((f, i) => {

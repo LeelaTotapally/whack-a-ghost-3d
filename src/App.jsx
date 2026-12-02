@@ -14,6 +14,7 @@ import {
   playComboChime,
   playCurse,
   playSplit,
+  playSwap,
   playExplosion,
   playIceChime,
   playSparkle,
@@ -138,6 +139,7 @@ export default function App() {
         },
         onBoss: setBoss,
         onFreeze: (f) => setFreeze(f ? f.left : 0),
+        onSwap: playSwap,
         onCurse: (c) => {
           setCurse(c ? { type: c.type, left: c.left } : null);
           if (c && c.started) {
@@ -419,7 +421,8 @@ export default function App() {
               the last 10 seconds. Rare powered ghosts: <b className="splittxt">purple</b> splits in two,{' '}
               <b className="bombtxt">red</b> blows up every ghost, <b className="freezetxt">icy blue</b> freezes time.
               Three ghosts in a row doubles your points, and so does the glowing pumpkin. Leave
-              the <b className="witchtxt">witches</b> alone: whack one and she curses you. {ROUND_SECONDS} seconds. P
+              the <b className="witchtxt">witches</b> alone: whack one and she curses you. Ghosts and witches sometimes
+              trade graves, so watch closely. {ROUND_SECONDS} seconds. P
               pauses.
             </p>
             <div className="scores">
