@@ -27,7 +27,7 @@ const PUMPKIN_GAP = [20, 32]; // seconds between power-up pumpkins
 
 const FINALE_SECONDS = 15; // in the last N seconds the storm keeps building
 
-const CURSE_TYPES = ['fog', 'speed', 'dark'];
+const CURSE_TYPES = ['fog', 'speed', 'dark', 'flip'];
 const CURSE_SECONDS = 5;
 const CURSE_SPEED = 1.6; // how much faster ghosts move under the speed curse
 const CURSE_FOG = 0.075; // fog density under the fog curse
@@ -370,6 +370,8 @@ export class GameScene {
     this.freezeLeft = 0; // freezer ghost: the round timer and the ghosts hold still
     this.lastFreezeShown = 0;
     this.freezeK = 0;
+    this.flipK = 0; // flip curse: 0 = normal view, 1 = upside down
+    this.flipRate = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 30 : 4;
     this.ghostTime = 0; // like gameTime, but it stands still while time is frozen
     this.shakeT = 0;
     this.curse = null; // { type: 'speed' | 'fog', left }
@@ -1085,6 +1087,7 @@ export class GameScene {
     this.tension = 0; // every round starts as a calm night
     this.freezeLeft = 0;
     this.freezeK = 0;
+    this.flipK = 0;
     this.cb.onFreeze?.(null);
     this.curse = null;
     this.cb.onCurse?.(null);
@@ -1740,6 +1743,8 @@ export class GameScene {
     this.scene.fog.density = lerp(lerp(FOG_LIGHT, FOG_THICK, t), CURSE_FOG, this.curseFogK);
     this.moon.color.copy(MOONLIGHT_PALE).lerp(MOONLIGHT_RED, red);
     this.hemi.color.copy(HEMI_CALM).lerp(HEMI_RED, red);
+    const flipTarget = this.curse && this.curse.type === 'flip' ? 1 : 0;
+    this.flipK += (flipTarget - this.flipK) * Math.min(1, dt * this.flipRate);
     const freezeTarget = this.freezeLeft > 0 ? 1 : 0;
     this.freezeK += (freezeTarget - this.freezeK) * Math.min(1, dt * 5);
     this.baseBg.lerp(BG_FROZEN, 0.55 * this.freezeK); // icy tint while time is frozen
@@ -1904,6 +1909,9 @@ export class GameScene {
       this.camBase.y + (Math.random() - 0.5) * shake,
       this.camBase.z
     );
+    // The flip curse rolls the camera over. Because the camera itself turns, taps still hit what you see.
+    const roll = Math.PI * this.flipK;
+    this.camera.up.set(Math.sin(roll), Math.cos(roll), 0);
     this.camera.lookAt(this.camTarget);
     this.renderer.render(this.scene, this.camera);
   }

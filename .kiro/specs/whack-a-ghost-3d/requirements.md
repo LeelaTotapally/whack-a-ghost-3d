@@ -16,7 +16,7 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 - **Witch**: a trap that pops up from a Grave like a Ghost. Whacking her casts a random curse on the Round. Leaving her alone is safe.
 - **Powered Ghost**: a rare Ghost with a special power. There are three: the Splitter (purple), the Bomber (red, with a fuse) and the Freezer (icy blue, with snowflakes).
 - **Mini Ghost**: a small purple Ghost that a Splitter leaves behind.
-- **Curse**: a 5-second effect (fog, faster ghosts or darkness) cast when a Witch is whacked.
+- **Curse**: a 5-second effect (fog, faster ghosts, darkness or an upside-down screen) cast when a Witch is whacked.
 - **Combo**: the count of consecutive successful Ghost whacks.
 - **Power-up Pumpkin**: a rare glowing pumpkin that doubles points for 10 seconds when whacked.
 - **Boss**: a big Ghost with a red glow that appears in the last 10 seconds and takes 3 whacks.
@@ -221,9 +221,10 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 #### Acceptance criteria
 
 1. WHEN the player whacks a Witch (usually by accident), THE Game SHALL cast a random Curse. THE Curse SHALL be different from the previous one each time, including across Rounds.
-2. THE possible Curses SHALL be: (a) thick fog covers the screen for 5 seconds, (b) all Ghosts come up faster for 5 seconds (about 1.6 times faster, including how often they pop up), (c) the lights dim and the screen goes dark for 5 seconds. THE Game SHALL stay playable under each one.
+2. THE possible Curses SHALL be: (a) thick fog covers the screen for 5 seconds, (b) all Ghosts come up faster for 5 seconds (about 1.6 times faster, including how often they pop up), (c) the lights dim and the screen goes dark for 5 seconds, (d) the screen turns upside down for 5 seconds. THE Game SHALL stay playable under each one.
 3. WHEN a Curse is cast, THE Game SHALL show a short message naming it, such as "The witch cursed you! Fog!", with a purple glow, and SHALL play a dark sound.
-4. WHILE a Curse is active, THE Game SHALL show its name and remaining seconds on screen, with a matching effect: drifting fog and thicker 3D fog, a purple pulse around the screen with faster Ghosts, or dim lights with a dark overlay.
+4. WHILE a Curse is active, THE Game SHALL show its name and remaining seconds on screen, with a matching effect: drifting fog and thicker 3D fog, a purple pulse around the screen with faster Ghosts, dim lights with a dark overlay, or the whole Scene turned upside down.
+   - UNDER the upside-down Curse, THE view SHALL turn over smoothly in about a second and turn back smoothly when the Curse ends. Taps SHALL still hit exactly what is shown. The score, timer, messages and buttons SHALL stay upright and readable. WHEN the user prefers reduced motion, THE view SHALL switch without the spin.
 5. THE Curse SHALL end by itself after 5 seconds, when the Round ends and when a new Round starts. WHILE paused, THE Curse timer SHALL freeze. A new Curse SHALL replace the one still running.
 6. THE Curse SHALL NOT change scoring, and the Boss SHALL NOT be affected by the faster-Ghosts Curse.
 7. A Witch that is left alone SHALL cast nothing.

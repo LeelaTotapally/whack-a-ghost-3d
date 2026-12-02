@@ -28,8 +28,8 @@ import {
 } from './audio.js';
 
 // What the player sees for each curse the witches can cast.
-const CURSE_NAMES = { fog: 'Fog!', speed: 'Faster ghosts!', dark: 'Darkness!' };
-const CURSE_CHIPS = { fog: 'thick fog', speed: 'faster ghosts', dark: 'darkness' };
+const CURSE_NAMES = { fog: 'Fog!', speed: 'Faster ghosts!', dark: 'Darkness!', flip: 'Upside down!' };
+const CURSE_CHIPS = { fog: 'thick fog', speed: 'faster ghosts', dark: 'darkness', flip: 'upside down' };
 
 const SCORES_KEY = 'whack-a-ghost-3d:scores';
 const OLD_BEST_KEY = 'whack-a-ghost-3d:best'; // from earlier versions; migrated into the top list
