@@ -23,8 +23,10 @@ const WITCH_NEAR_GHOST = 0.7; // chance that a new witch pops up right beside a 
 
 // Now and then a ghost and a witch that are both up trade graves.
 const SWAP_CHECK_EVERY = 0.4; // seconds between swap checks
-const SWAP_CHANCE = 0.4; // chance per check when a ghost and a witch are both up
 const SWAP_SECONDS = 0.35;
+const SWAP_COUNT = [2, 3]; // swaps per round: 2 or 3, never more
+const SWAP_FIRST = [12, 22]; // seconds into the round for the first swap
+const SWAP_SPACING = [10, 16]; // seconds between planned swaps
 
 const COMBO_THRESHOLD = 3; // consecutive ghost whacks that activate double points
 const POWER_SECONDS = 10; // how long the power-up pumpkin doubles points
@@ -382,6 +384,9 @@ export class GameScene {
     this.ghostTime = 0; // like gameTime, but it stands still while time is frozen
     this.shakeT = 0;
     this.nextSwapCheck = SWAP_CHECK_EVERY;
+    this.swapPlan = []; // round times (seconds) at which the swaps of this round are due
+    this.forceWitch = false; // set when a swap is due but no witch is up
+    this.forceGhost = false; // set when a swap is due but no ghost is up
     this.curse = null; // { type: 'speed' | 'fog', left }
     this.lastCurseShown = 0;
     this.curseFogK = 0;
@@ -1094,6 +1099,16 @@ export class GameScene {
     this.running = true;
     this.ghosts.forEach((g) => this._resetGhost(g));
     this.tension = 0; // every round starts as a calm night
+    // Plan this round's swaps: 2 or 3, spread over the round, never more.
+    const count = SWAP_COUNT[0] + Math.floor(Math.random() * (SWAP_COUNT[1] - SWAP_COUNT[0] + 1));
+    this.swapPlan = [];
+    let due = SWAP_FIRST[0] + Math.random() * (SWAP_FIRST[1] - SWAP_FIRST[0]);
+    for (let i = 0; i < count && due < ROUND_SECONDS - 8; i++) {
+      this.swapPlan.push(due);
+      due += SWAP_SPACING[0] + Math.random() * (SWAP_SPACING[1] - SWAP_SPACING[0]);
+    }
+    this.forceWitch = false;
+    this.forceGhost = false;
     this.freezeLeft = 0;
     this.freezeK = 0;
     this.flipK = 0;
@@ -1186,10 +1201,17 @@ export class GameScene {
 
   /** Every so often, a ghost and a witch that are both up slide across and trade graves. */
   _maybeSwap() {
+    // Only the planned swaps happen (2 or 3 per round), and only once one is due.
+    if (!this.swapPlan.length || ROUND_SECONDS - this.timeLeft < this.swapPlan[0]) return;
     const up = (x) => (x.state === 'rising' || x.state === 'up') && !x.swap;
     const ghosts = this.ghosts.filter((x) => (x.kind === 'ghost' || x.kind === 'mini') && up(x));
     const witches = this.ghosts.filter((x) => x.kind === 'witch' && up(x));
-    if (!ghosts.length || !witches.length || Math.random() >= SWAP_CHANCE) return;
+    if (!ghosts.length || !witches.length) {
+      // A swap is due but one of the pair is missing: make the next spawn the one that is missing.
+      if (ghosts.length) this.forceWitch = true; // a witch, right beside a ghost
+      else if (witches.length) this.forceGhost = true;
+      return;
+    }
     if (this.ghosts.some((x) => x.swap)) return; // one swap at a time
     const a = ghosts[Math.floor(Math.random() * ghosts.length)];
     const b = witches[Math.floor(Math.random() * witches.length)];
@@ -1203,6 +1225,12 @@ export class GameScene {
           (x.kind === 'boss' ? 2.4 : 1.5)
     );
     if (blocked) return;
+    this.swapPlan.shift();
+    // keep the next ones spread out, even if this one came late
+    const now = ROUND_SECONDS - this.timeLeft;
+    this.swapPlan = this.swapPlan.map((t, i) => Math.max(t, now + SWAP_SPACING[0] * (i + 1)));
+    this.forceWitch = false;
+    this.forceGhost = false;
     const ax = a.root.position.x;
     const az = a.root.position.z;
     const bx = b.root.position.x;
@@ -1239,8 +1267,8 @@ export class GameScene {
   }
 
   /** A free slot right beside a ghost that is up, so the witch is easy to tap by mistake. */
-  _slotNearGhost(free) {
-    if (Math.random() >= WITCH_NEAR_GHOST) return null;
+  _slotNearGhost(free, chance = WITCH_NEAR_GHOST) {
+    if (Math.random() >= chance) return null;
     const ghosts = this.ghosts.filter((x) => (x.kind === 'ghost' || x.kind === 'mini') && (x.state === 'rising' || x.state === 'up'));
     const close = free.filter((f) => ghosts.some((x) => Math.abs(x.root.position.x - f.grave.x) < 3.3 && Math.abs(x.root.position.z - f.grave.z) < 3.3));
     return close.length ? close[Math.floor(Math.random() * close.length)] : null;
@@ -1258,12 +1286,19 @@ export class GameScene {
     const witchesAllowed = elapsed >= WARMUP_SECONDS && witchesUp < MAX_WITCHES;
 
     let kind = null;
-    if (witchesAllowed && Math.random() < WITCH_CHANCE) kind = 'witch';
+    const forced = this.forceWitch && witchesAllowed;
+    if (this.forceGhost && ghostsUp < maxGhosts) {
+      kind = 'ghost';
+      this.forceGhost = false;
+    } else if (forced) {
+      kind = 'witch';
+      this.forceWitch = false;
+    } else if (witchesAllowed && Math.random() < WITCH_CHANCE) kind = 'witch';
     else if (ghostsUp < maxGhosts) kind = 'ghost';
     else if (witchesAllowed) kind = 'witch';
     if (!kind) return;
 
-    const g = (kind === 'witch' && this._slotNearGhost(free)) || free[Math.floor(Math.random() * free.length)];
+    const g = (kind === 'witch' && this._slotNearGhost(free, forced ? 1 : WITCH_NEAR_GHOST)) || free[Math.floor(Math.random() * free.length)];
     g.kind = kind;
     g.ghostGroup.visible = kind === 'ghost';
     g.witchGroup.visible = kind === 'witch';
