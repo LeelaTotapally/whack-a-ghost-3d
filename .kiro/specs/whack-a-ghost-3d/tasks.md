@@ -62,7 +62,7 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
   - [x] 8.2 Follow-up witch (45%) after an unwhacked ghost sinks, cap of 3 witches
   - [x] 8.3 Harder to avoid: more witches (40% of spawns, up to 2), placed beside a ghost 70% of the time
     - _Requirements: 10.2, 10.6, 10.7, 10.8_
-  - [x] 8.4 Ghost and witch trade graves: slide with a sideways bulge, clear-path check, occupancy-aware spawning, whoosh
+  - [x] 8.4 Ghost and witch trade graves 2 or 3 times a round (planned, spread out, never more), with a sideways slide, clear-path check, occupancy-aware spawning, a forced spawn of the missing partner when one is due, and a whoosh
     - _Requirements: 10.9, 10.10, 11.13_
     - _Requirements: 10.6, 10.7_
 

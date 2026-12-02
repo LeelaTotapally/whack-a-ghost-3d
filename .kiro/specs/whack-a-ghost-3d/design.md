@@ -96,7 +96,11 @@ The up-time is split 25% rising, 50% fully visible and 25% sinking. Each spawn g
 
 ## Grave swaps
 
-Slots are tied to graves, but a swap lets a ghost and a witch exchange *positions* without exchanging slots. `_maybeSwap` runs every 0.4 s of unfrozen game time (after the warm-up). If at least one ghost or mini and one witch are rising or up, it has a 40% chance to start a swap between a random ghost and a random witch. It does nothing if another swap is running, or if any other target is closer than 1.5 units (2.4 for the boss) to the straight line between the two, so paths are always clear.
+Slots are tied to graves, but a swap lets a ghost and a witch exchange *positions* without exchanging slots. At the start of a round `start()` plans 2 or 3 swaps (`swapPlan`): the first at 12 to 22 s, each next one 10 to 16 s later, dropping any that would fall in the last 8 s. `_maybeSwap` runs every 0.4 s of unfrozen game time and does nothing until the next planned time is due, so there are never more than 3 swaps and never before the warm-up ends. Once one is due:
+
+- If at least one ghost or mini and one witch are rising or up, it swaps a random ghost with a random witch (one swap at a time). It does nothing if any other target is closer than 1.5 units (2.4 for the boss) to the straight line between the two, and tries again at the next check.
+- If only ghosts are up, `forceWitch` makes the next spawn a witch, placed beside a ghost. If only witches are up, `forceGhost` makes the next spawn a ghost. If neither is up, it waits. (Forcing only the missing kind matters: forcing a witch every check starved the ghosts and delayed the swap by many seconds.)
+- After a swap, the remaining planned times are pushed to at least 10 s after it, so a late swap never causes two in a row.
 
 Each of the two slots gets `swap = { fromX, fromZ, toX, toZ, t, side }`. `_updateSwaps(gdt)` advances it over 0.35 s with a smooth ease and moves only `root.position.x` and `.z` (the state machine only writes `y`, so rising, sinking and whacking keep working, and the hit cylinder travels with the root). Each target bulges 0.9 units sideways, at right angles to its own direction of travel; because the two directions are opposite, they pass on opposite sides. Small puffs mark the starting spots and `onSwap` makes the UI play a whoosh. Resetting a slot clears its swap, and the partner finishes its slide on its own.
 
