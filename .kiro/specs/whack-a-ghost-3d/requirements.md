@@ -128,12 +128,15 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 #### Acceptance criteria
 
 1. DURING the Warm-up, THE Game SHALL NOT spawn Witches.
-2. AFTER the Warm-up, THE Game SHALL also spawn Witches at free Graves, using the same rise, stay and sink motion as Ghosts. Regular Witch spawns SHALL keep at most 1 Witch visible at a time.
+2. AFTER the Warm-up, THE Game SHALL also spawn Witches at free Graves, using the same rise, stay and sink motion as Ghosts. Witches SHALL be hard to avoid: about 4 in 10 spawns are Witches, and regular Witch spawns SHALL keep at most 2 Witches visible at a time.
 3. THE Witch SHALL look clearly different from a Ghost (green face, pointed hat, purple robe, a broom and green glowing eyes).
 4. WHEN the player whacks a Witch, THE Game SHALL leave the score unchanged, break the Combo and cast a random Curse (see Requirement 20).
 5. WHEN a Witch is left alone and sinks back down, NOTHING SHALL happen. She is only dangerous if whacked.
-6. WHEN a Ghost sinks back down without being whacked, AFTER the Warm-up, THE Game SHALL spawn a Witch from that same Grave right after, with a probability of about 30%.
-7. A follow-up Witch MAY bring the number of visible Witches to 2, never more. WHEN a Ghost is whacked, or the Round has ended, THE Game SHALL NOT spawn a follow-up Witch.
+6. WHEN a Ghost sinks back down without being whacked, AFTER the Warm-up, THE Game SHALL spawn a Witch from that same Grave right after, with a probability of about 45%.
+7. A follow-up Witch MAY bring the number of visible Witches to 3, never more. WHEN a Ghost is whacked, or the Round has ended, THE Game SHALL NOT spawn a follow-up Witch.
+8. WHEN a Witch pops up while a Ghost is up, THE Game SHALL usually (about 7 times in 10) put her in a Grave right beside that Ghost, so a quick tap can hit her by mistake.
+9. SOMETIMES, WHEN a Ghost and a Witch are both up, THEY SHALL trade Graves: they slide across to each other's Grave in about a third of a second, passing on opposite sides, with a small puff at each starting spot and a whoosh sound. THE trade SHALL NOT happen during the Warm-up, SHALL happen one at a time, and SHALL only start when the path between the two Graves is clear of every other target (the Boss included). Both stay whackable while sliding, and they SHALL never overlap other targets.
+10. WHEN a target is standing in or sliding through a Grave, THE Game SHALL NOT spawn anything into that Grave. WHILE paused or frozen, A trade SHALL hold still.
 
 ### Requirement 11: Sound effects
 
@@ -153,6 +156,7 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 10. THE Game SHALL generate all sounds with WebAudio, without audio files, and SHALL start audio only after a user gesture.
 11. THE Game SHALL show a mute/unmute button on screen at all times, which mutes every sound including the ambient loop, and SHALL remember the choice in `localStorage`.
 12. WHEN a Splitter is whacked, THE Game SHALL play a splitting sound. WHEN a Bomber is whacked, THE Game SHALL play an explosion. WHEN a Freezer is whacked, THE Game SHALL play an icy chime. Each of the three SHALL sound clearly different from the others.
+13. WHEN a Ghost and a Witch trade Graves, THE Game SHALL play a quick whoosh.
 
 ### Requirement 12: Pause
 

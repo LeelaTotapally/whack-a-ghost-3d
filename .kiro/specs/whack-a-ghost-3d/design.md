@@ -89,10 +89,18 @@ The up-time is split 25% rising, 50% fully visible and 25% sinking. Each spawn g
 `_spawnTarget` runs at each spawn tick:
 
 - Before 5 s: a ghost only, if fewer than 1 is up.
-- After 5 s: with 30% chance a witch if fewer than 1 regular witch is up. Otherwise a ghost if fewer than 2 are up, otherwise a witch if allowed, otherwise nothing.
+- After 5 s: with 40% chance a witch if fewer than 2 regular witches are up. Otherwise a ghost if fewer than 2 are up, otherwise a witch if allowed, otherwise nothing. A new witch is placed beside a live ghost 70% of the time (`_slotNearGhost`, within one grave step, diagonals included), so she is easy to tap by mistake; otherwise in a random free slot.
 - A ghost is golden with 8% chance. A golden spawn also triggers a gold lightning flash and thunder.
 
-**Follow-up witch:** when a normal or golden ghost finishes sinking unwhacked, `_revengeWitch` runs. After the warm-up, while the round is running and not paused, it has a 30% chance to spawn a witch in the same slot straight away, if fewer than 2 witches are up. Whacked ghosts, bosses and the end of the round never trigger it.
+**Follow-up witch:** when a normal or golden ghost finishes sinking unwhacked, `_revengeWitch` runs. After the warm-up, while the round is running and not paused, it has a 45% chance to spawn a witch where the ghost really was (its swap destination if it was sliding), if fewer than 3 witches are up and nothing is standing or sliding in that grave. Whacked ghosts, bosses and the end of the round never trigger it.
+
+## Grave swaps
+
+Slots are tied to graves, but a swap lets a ghost and a witch exchange *positions* without exchanging slots. `_maybeSwap` runs every 0.4 s of unfrozen game time (after the warm-up). If at least one ghost or mini and one witch are rising or up, it has a 40% chance to start a swap between a random ghost and a random witch. It does nothing if another swap is running, or if any other target is closer than 1.5 units (2.4 for the boss) to the straight line between the two, so paths are always clear.
+
+Each of the two slots gets `swap = { fromX, fromZ, toX, toZ, t, side }`. `_updateSwaps(gdt)` advances it over 0.35 s with a smooth ease and moves only `root.position.x` and `.z` (the state machine only writes `y`, so rising, sinking and whacking keep working, and the hit cylinder travels with the root). Each target bulges 0.9 units sideways, at right angles to its own direction of travel; because the two directions are opposite, they pass on opposite sides. Small puffs mark the starting spots and `onSwap` makes the UI play a whoosh. Resetting a slot clears its swap, and the partner finishes its slide on its own.
+
+Because a slot can now be standing in another slot's grave, spawning no longer looks at slot state alone. `_freeSlots` returns idle slots whose own grave is not occupied: `_occupied` is true if a live target is within one unit of it, or is sliding to it, or its swap path passes within 1.4 units of it. Splitter minis, the boss, the pumpkin, regular spawns and follow-up witches all use it.
 
 ## Powered ghosts
 
@@ -166,6 +174,7 @@ All sounds are synthesized with oscillators, noise and gain envelopes, and go th
 | Splitter | A high-pass crack, two triangle notes pulling apart (one rising, one falling), then two short falling pops |
 | Bomber | A noise blast through a low-pass that sweeps from 3000 to 90 Hz, a falling sine thump (130 to 32 Hz) and a high-pass crackle |
 | Freezer | Four glassy high sine notes (2093 to 3951 Hz) with a long ring, a triangle octave-and-a-half layer and a high-pass shimmer |
+| Grave swap | A band-passed noise whoosh sweeping 500 to 2600 Hz with a short two-note triangle wobble |
 | Game-over jingle | Four descending triangle notes |
 
 **Ambience:** two looping noise sources through slowly sweeping band-pass filters (wind and a thin howl) with gust modulation, a quiet distant thunder every 14 to 30 s, faint whispers and creaks (below), and a look-ahead scheduler playing an A-minor music-box melody with slightly detuned notes.

@@ -59,7 +59,11 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
 - [x] 8. Witches (traps, replacing the bats)
   - [x] 8.1 Witch model in each grave slot, spawn after 5 s (max 1 regular), no points when whacked, combo breaks, nothing happens if left alone
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5_
-  - [x] 8.2 Follow-up witch (30%) after an unwhacked ghost sinks, cap of 2 witches
+  - [x] 8.2 Follow-up witch (45%) after an unwhacked ghost sinks, cap of 3 witches
+  - [x] 8.3 Harder to avoid: more witches (40% of spawns, up to 2), placed beside a ghost 70% of the time
+    - _Requirements: 10.2, 10.6, 10.7, 10.8_
+  - [x] 8.4 Ghost and witch trade graves: slide with a sideways bulge, clear-path check, occupancy-aware spawning, whoosh
+    - _Requirements: 10.9, 10.10, 11.13_
     - _Requirements: 10.6, 10.7_
 
 - [x] 9. Pause
@@ -159,6 +163,8 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
     - _Requirements: 7_
   - [ ] 14.9 Whack each powered ghost: check the purple one splits into two nearby ghosts, the red one clears the board with a bang, and the blue one freezes the timer and ghosts for 3 s; check each sound is clearly different and the three ghosts are easy to tell apart
     - _Requirements: 28, 11.12_
+  - [ ] 14.10 Check witches feel hard to avoid, that the ghost and witch swap now and then and the slide looks clear and fair, and hear the whoosh
+    - _Requirements: 10.2, 10.8, 10.9, 11.13_
 
 - [ ] 15. Publish
   - [ ] 15.1 Merge the pull request to `main`
