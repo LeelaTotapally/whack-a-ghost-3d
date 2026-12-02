@@ -81,7 +81,7 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
 - [x] 10b. Witch curse
   - [x] 10b.1 Whacking a witch casts a random curse, never the same twice in a row; leaving her alone does nothing
     - _Requirements: 10.4, 10.5, 20.1, 20.7_
-  - [x] 10b.2 Three curses for 5 s: fog, faster ghosts, darkness; pause-safe, cleared at the end of the round
+  - [x] 10b.2 Four curses for 5 s: fog, faster ghosts, darkness, upside-down screen; pause-safe, cleared at the end of the round
     - _Requirements: 20.2, 20.5, 20.6_
   - [x] 10b.3 "The witch cursed you!" message naming the curse, chip, purple, fog and dark effects, curse sound
     - _Requirements: 20.3, 20.4_
@@ -153,7 +153,7 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
     - _Requirements: 24_
   - [ ] 14.6 Check the haunted house is visible and the window and figure look right on desktop and phone (landscape and portrait), and listen for the whispers and creaks under the music
     - _Requirements: 25, 26_
-  - [ ] 14.7 Play to the end and check the last 15 seconds feel like a building storm, and whack witches until you have seen all three curses (fog, faster ghosts, darkness), read the message, and check the game stays playable in the dark
+  - [ ] 14.7 Play to the end and check the last 15 seconds feel like a building storm, and whack witches until you have seen all four curses (fog, faster ghosts, darkness, upside down), read the message, and check the game stays playable in the dark and while the screen is upside down (taps hit what you see)
     - _Requirements: 27, 20_
   - [ ] 14.8 Confirm top scores persist across a reload
     - _Requirements: 7_
