@@ -112,6 +112,10 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
     - _Requirements: 11.12_
     - _Requirements: 11.6, 11.7, 11.8, 11.9_
   - [x] 11.4 Mute button covering all sound, saved preference
+  - [x] 11.4b Unlock audio on the first real tap, click or key press (before Play), retry on later gestures, and resume when the tab returns
+    - _Requirements: 11.10_
+  - [x] 11.4c iPhone fixes: sound on the silent switch (audio session or a silent audio element)
+    - _Requirements: 11.10_
     - _Requirements: 11.10, 11.11_
   - [x] 11.5 Ambient loop (wind, thunder, music box) behind the same mute
     - _Requirements: 13.1, 13.2, 13.3_
@@ -149,7 +153,7 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
     - _Requirements: 1.3, 1.5_
   - [ ] 14.2 Play full rounds: pace feels fair at 1.2 s to 0.8 s, caps, witches and follow-up witches, combo, pumpkin, boss, curses
     - _Requirements: 2, 10, 20, 21, 22, 23_
-  - [ ] 14.3 Listen to every sound and the ambience at different volumes, test mute
+  - [ ] 14.3 Listen to every sound and the ambience at different volumes, test mute, and check there is sound on a real iPhone (with the ringer switch on silent and on ring)
     - _Requirements: 11, 13_
   - [ ] 14.4 Check pause and resume, and lightning
     - _Requirements: 12, 14_
