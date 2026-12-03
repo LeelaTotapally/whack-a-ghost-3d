@@ -112,8 +112,6 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
     - _Requirements: 11.12_
     - _Requirements: 11.6, 11.7, 11.8, 11.9_
   - [x] 11.4 Mute button covering all sound, saved preference
-  - [x] 11.4b Unlock audio on the first interaction of any kind (before Play), retry on later gestures, and resume when the tab returns
-    - _Requirements: 11.10_
     - _Requirements: 11.10, 11.11_
   - [x] 11.5 Ambient loop (wind, thunder, music box) behind the same mute
     - _Requirements: 13.1, 13.2, 13.3_

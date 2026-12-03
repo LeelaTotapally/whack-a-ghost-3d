@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { GameScene, ROUND_SECONDS } from './GameScene.js';
 import {
   unlockAudio,
-  resumeAudio,
   isMuted,
   setMuted as saveMuted,
   playPop,
@@ -239,22 +238,6 @@ export default function App() {
       stopAmbience();
       game.dispose();
       gameRef.current = null;
-    };
-  }, []);
-
-  // Unlock audio on the very first interaction of any kind (tap, click or key), before the round
-  // starts, and again when the tab comes back, because browsers suspend audio in the background.
-  useEffect(() => {
-    const unlock = () => unlockAudio();
-    const events = ['pointerdown', 'touchend', 'keydown'];
-    events.forEach((e) => window.addEventListener(e, unlock, { capture: true, passive: true }));
-    const onVisible = () => {
-      if (!document.hidden) resumeAudio();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      events.forEach((e) => window.removeEventListener(e, unlock, { capture: true }));
-      document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);
 
