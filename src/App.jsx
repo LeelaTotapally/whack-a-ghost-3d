@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { GameScene, ROUND_SECONDS } from './GameScene.js';
 import {
   unlockAudio,
+  resumeAudio,
   isMuted,
   setMuted as saveMuted,
   playPop,
@@ -240,6 +241,23 @@ export default function App() {
       stopAmbience();
       game.dispose();
       gameRef.current = null;
+    };
+  }, []);
+
+  // Unlock audio on the first real interaction, before the round starts. iPhones only count a finished
+  // tap (touchend, click or pointerup) or a key press, not touchstart or pointerdown, so we listen
+  // for those. Also try to resume when the tab returns, because iOS suspends audio in the background.
+  useEffect(() => {
+    const unlock = () => unlockAudio();
+    const events = ['touchend', 'click', 'pointerup', 'keydown'];
+    events.forEach((e) => window.addEventListener(e, unlock, { capture: true, passive: true }));
+    const onVisible = () => {
+      if (!document.hidden) resumeAudio();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      events.forEach((e) => window.removeEventListener(e, unlock, { capture: true }));
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);
 

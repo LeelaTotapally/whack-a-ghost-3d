@@ -12,7 +12,74 @@ try {
   /* storage unavailable: start unmuted */
 }
 
-/** Creates/resumes the AudioContext. Call from a user gesture (click, tap, key). */
+// ---------------------------------------------------------------------------
+// iPhone / iPad fixes
+// On iOS the ringer (silent) switch mutes Web Audio, and audio must be unlocked inside a real tap.
+// ---------------------------------------------------------------------------
+let silentEl = null;
+
+function isIOS() {
+  const ua = navigator.userAgent || '';
+  return /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+/** A tiny silent WAV as a data URI (no file needed). */
+function silentWavUri() {
+  const rate = 8000;
+  const n = rate / 2; // half a second
+  const bytes = new Uint8Array(44 + n);
+  const dv = new DataView(bytes.buffer);
+  const text = (o, str) => [...str].forEach((c, i) => dv.setUint8(o + i, c.charCodeAt(0)));
+  text(0, 'RIFF');
+  dv.setUint32(4, 36 + n, true);
+  text(8, 'WAVEfmt ');
+  dv.setUint32(16, 16, true);
+  dv.setUint16(20, 1, true); // PCM
+  dv.setUint16(22, 1, true); // mono
+  dv.setUint32(24, rate, true);
+  dv.setUint32(28, rate, true); // byte rate (8-bit mono)
+  dv.setUint16(32, 1, true);
+  dv.setUint16(34, 8, true);
+  text(36, 'data');
+  dv.setUint32(40, n, true);
+  bytes.fill(128, 44); // 8-bit silence
+  let bin = '';
+  bytes.forEach((b) => (bin += String.fromCharCode(b)));
+  return `data:audio/wav;base64,${btoa(bin)}`;
+}
+
+/**
+ * Makes iOS play our sounds even when the ringer switch is on silent. Newer iOS lets us ask for the
+ * "playback" audio session. Older iOS only does it while an HTML audio element is playing, so we loop
+ * a silent one. Only runs on iOS, and only from inside a tap.
+ */
+function allowAudioOnSilentSwitch() {
+  if (!isIOS()) return;
+  try {
+    if (navigator.audioSession) {
+      navigator.audioSession.type = 'playback';
+      return;
+    }
+    if (!silentEl) {
+      silentEl = document.createElement('audio');
+      silentEl.src = silentWavUri();
+      silentEl.loop = true;
+      silentEl.preload = 'auto';
+      silentEl.setAttribute('playsinline', '');
+      silentEl.setAttribute('x-webkit-airplay', 'deny');
+    }
+    const p = silentEl.play();
+    if (p && p.catch) p.catch(() => {});
+  } catch {
+    /* not supported: sound still works when the switch is not on silent */
+  }
+}
+
+/**
+ * Creates the AudioContext (if needed) and resumes it. Browsers, iOS Safari most of all, only allow
+ * audio after a real tap, click or key press, so call this from one. It is cheap and safe to call
+ * many times.
+ */
 export function unlockAudio() {
   try {
     if (!ctx) {
@@ -41,10 +108,33 @@ export function unlockAudio() {
       damp.connect(wet);
       wet.connect(master);
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    allowAudioOnSilentSwitch();
+    // The classic iOS unlock: play one silent sample inside the gesture.
+    const b = ctx.createBuffer(1, 1, 22050);
+    const src = ctx.createBufferSource();
+    src.buffer = b;
+    src.connect(ctx.destination);
+    src.start(0);
   } catch {
     ctx = null;
+    return;
   }
+  resumeAudio();
+}
+
+/** Resumes an existing context that the browser has suspended or interrupted. Never creates one. */
+export function resumeAudio() {
+  if (!ctx || ctx.state === 'running') return;
+  try {
+    const p = ctx.resume();
+    if (p && p.catch) p.catch(() => {}); // still not allowed: the next tap will try again
+  } catch {
+    /* ignore */
+  }
+}
+
+export function isAudioReady() {
+  return !!ctx && ctx.state === 'running';
 }
 
 export function isMuted() {

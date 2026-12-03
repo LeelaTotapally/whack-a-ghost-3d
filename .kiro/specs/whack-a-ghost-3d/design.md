@@ -160,7 +160,9 @@ State: `phase`, `score`, `time`, `scores`, `newBest`, `rank`, `pops`, `webglErro
 
 ## Sound (`src/audio.js`)
 
-All sounds are synthesized with oscillators, noise and gain envelopes, and go through one master gain that implements mute. The `AudioContext` is created by `unlockAudio()` from a user gesture.
+All sounds are synthesized with oscillators, noise and gain envelopes, and go through one master gain that implements mute. The `AudioContext` is created by `unlockAudio()` from a user gesture. `App.jsx` calls it from capture-phase listeners on `touchend`, `click`, `pointerup` and `keydown` (iPhone Safari does not count `touchstart` or `pointerdown` as an unlock), so the first interaction of any kind unlocks audio before the round starts. The Play and mute buttons call it too. It is cheap to call repeatedly: it creates the context once, plays one silent sample inside the gesture (the classic iOS unlock), then calls `resumeAudio()`, which resumes the context whenever its state is not `running` (covering `suspended`, and `interrupted` on iOS) and swallows a rejected promise so a refused resume just retries at the next tap. A `visibilitychange` listener calls `resumeAudio()` when the tab returns; it never creates a context, because that would need a gesture.
+
+**iPhone silent switch:** on iOS the ringer switch mutes Web Audio (but not HTML audio), which is the main reason a game can be silent on an iPhone while it works on a Mac. `allowAudioOnSilentSwitch()` runs inside the unlock, only when `isIOS()` is true (an iPhone, iPad or iPod user agent, or an iPad that reports itself as a Mac but has touch points). On iOS 17 and later it sets `navigator.audioSession.type = 'playback'`. On older iOS it loops a half-second silent WAV (built in code as a data URI, no file) in an `<audio playsinline>` element, which switches the page to the playback audio category. Macs and Android devices are not affected.
 
 | Sound | Recipe |
 | --- | --- |
