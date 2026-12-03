@@ -12,7 +12,10 @@ try {
   /* storage unavailable: start unmuted */
 }
 
-/** Creates/resumes the AudioContext. Call from a user gesture (click, tap, key). */
+/**
+ * Creates the AudioContext (if needed) and resumes it. Browsers only allow audio after a user
+ * gesture, so call this from a click, tap or key press. It is cheap and safe to call many times.
+ */
 export function unlockAudio() {
   try {
     if (!ctx) {
@@ -41,10 +44,26 @@ export function unlockAudio() {
       damp.connect(wet);
       wet.connect(master);
     }
-    if (ctx.state === 'suspended') ctx.resume();
   } catch {
     ctx = null;
+    return;
   }
+  resumeAudio();
+}
+
+/** Resumes an existing context that the browser has suspended or interrupted. Never creates one. */
+export function resumeAudio() {
+  if (!ctx || ctx.state === 'running') return;
+  try {
+    const p = ctx.resume();
+    if (p && p.catch) p.catch(() => {}); // still not allowed: the next gesture will try again
+  } catch {
+    /* ignore */
+  }
+}
+
+export function isAudioReady() {
+  return !!ctx && ctx.state === 'running';
 }
 
 export function isMuted() {

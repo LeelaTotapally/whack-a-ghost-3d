@@ -153,7 +153,7 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 7. WHEN the Power-up Pumpkin pops up, THE Game SHALL play a soft sparkle. WHEN it is whacked, THE Game SHALL play a full sparkle.
 8. WHEN the Boss appears, THE Game SHALL play a deep growl. WHEN the Boss is hit, THE Game SHALL play a thud. WHEN it is defeated, THE Game SHALL play a big triumphant fanfare.
 9. WHEN a Round ends, THE Game SHALL play a short game-over jingle.
-10. THE Game SHALL generate all sounds with WebAudio, without audio files, and SHALL start audio only after a user gesture.
+10. THE Game SHALL generate all sounds with WebAudio, without audio files. BECAUSE browsers only allow audio after a user gesture, THE Game SHALL unlock audio on the first interaction of any kind (click, tap or key press), even before the player presses Play, and again on later interactions if the browser suspended it. WHEN the tab becomes visible again, THE Game SHALL try to resume audio that the browser suspended or interrupted. IF the browser still refuses, THE Game SHALL keep working silently and try again at the next interaction.
 11. THE Game SHALL show a mute/unmute button on screen at all times, which mutes every sound including the ambient loop, and SHALL remember the choice in `localStorage`.
 12. WHEN a Splitter is whacked, THE Game SHALL play a splitting sound. WHEN a Bomber is whacked, THE Game SHALL play an explosion. WHEN a Freezer is whacked, THE Game SHALL play an icy chime. Each of the three SHALL sound clearly different from the others.
 13. WHEN a Ghost and a Witch trade Graves, THE Game SHALL play a quick whoosh.
