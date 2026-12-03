@@ -160,7 +160,7 @@ State: `phase`, `score`, `time`, `scores`, `newBest`, `rank`, `pops`, `webglErro
 
 ## Sound (`src/audio.js`)
 
-All sounds are synthesized with oscillators, noise and gain envelopes, and go through one master gain that implements mute. The `AudioContext` is created by `unlockAudio()` from a user gesture. `App.jsx` calls it from capture-phase listeners on `pointerdown`, `touchend` and `keydown`, so the first interaction of any kind unlocks audio before the round starts (the Play and mute buttons call it too). It is cheap to call repeatedly: it creates the context once, then calls `resumeAudio()`, which resumes the context whenever its state is not `running` (covering `suspended`, and `interrupted` on iOS) and swallows a rejected promise so a refused resume just retries at the next gesture. A `visibilitychange` listener calls `resumeAudio()` when the tab returns; it never creates a context, because that would need a gesture.
+All sounds are synthesized with oscillators, noise and gain envelopes, and go through one master gain that implements mute. The `AudioContext` is created by `unlockAudio()` from a user gesture.
 
 | Sound | Recipe |
 | --- | --- |
