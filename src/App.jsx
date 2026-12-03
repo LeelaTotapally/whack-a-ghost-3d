@@ -9,6 +9,7 @@ import {
   playBooooo,
   playGoldHit,
   playWitchLaugh,
+  playWitchScream,
   stopWitchLaugh,
   playComboChime,
   playCurse,
@@ -194,7 +195,8 @@ export default function App() {
             text = '\u00D72 POINTS!';
             cls = 'gold';
           } else if (kind === 'witch') {
-            stopWitchLaugh(); // her pop-up laugh stops; the curse sound plays on its own
+            stopWitchLaugh(); // her pop-up laugh stops, and she screams
+            playWitchScream();
             text = 'CURSED!';
             cls = 'witch';
           } else if (kind === 'boss') {
