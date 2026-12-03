@@ -252,26 +252,6 @@ export function stopWitchLaugh() {
   setTimeout(() => bus.disconnect(), 400);
 }
 
-/**
- * "Hee-hee-hee!" when the witch is whacked: a high, quavering, mocking laugh.
- * Three quick sung "ee" notes, each a little higher than the last, each started with a breathy "h",
- * then a last, longer "heeeee" that trails off.
- */
-export function playWitchHeeHee() {
-  const ee = [[300, 6], [2300, 9], [3100, 6]]; // the "ee" vowel: low first formant, high second
-  const step = 0.2;
-  [640, 720, 810].forEach((f, i) => {
-    const t = i * step;
-    noiseBurst({ start: t, dur: 0.06, gain: 0.07, freq: 4200, q: 1, filterType: 'highpass', attack: 0.004 }); // the "h"
-    voice({ from: f * 0.9, to: f * 1.12, start: t + 0.02, dur: 0.15, gain: 0.26, attack: 0.012, formants: ee, vibrato: { rate: 9, depth: f * 0.04 } });
-  });
-  const t = 3 * step;
-  noiseBurst({ start: t, dur: 0.07, gain: 0.08, freq: 4200, q: 1, filterType: 'highpass', attack: 0.004 });
-  voice({ from: 900, to: 760, start: t + 0.02, dur: 0.5, gain: 0.28, attack: 0.015, formants: ee, vibrato: { rate: 8, depth: 38 } });
-  // a thin shrill layer an octave up, so it sounds like a cackle and not a hum
-  voice({ from: 1280, to: 1100, start: t + 0.02, dur: 0.45, gain: 0.05, attack: 0.02, formants: ee, vibrato: { rate: 9, depth: 50 } });
-}
-
 /** Dark swoosh with a rising whisper-tone when the witch casts a curse. */
 export function playCurse() {
   tone({ type: 'sawtooth', from: 280, to: 70, dur: 1.1, gain: 0.18, attack: 0.05, vibrato: { rate: 7, depth: 20 }, filter: 900 });

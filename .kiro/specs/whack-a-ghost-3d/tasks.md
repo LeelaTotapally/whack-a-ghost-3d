@@ -105,7 +105,7 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
 - [x] 11. Sound
   - [x] 11.1 Loud pop on ghost pop-up, soft "Boo!" on white whack, long echoing "Boooo!" on golden pop-up
     - _Requirements: 11.1, 11.2, 11.3_
-  - [x] 11.2 Witch shrieky laugh when she pops up (stopped when whacked, paused or ended), a mocking "Hee-hee-hee!" laugh when whacked
+  - [x] 11.2 Witch shrieky laugh when she pops up (stopped when whacked, paused or ended), cut short when whacked, leaving only the curse sound
     - _Requirements: 11.4, 11.5_
   - [x] 11.3 Combo chime, pumpkin sparkle, boss growl, hit and fanfare, game-over jingle
   - [x] 11.5 Splitting sound, explosion and icy chime for the three powered ghosts
