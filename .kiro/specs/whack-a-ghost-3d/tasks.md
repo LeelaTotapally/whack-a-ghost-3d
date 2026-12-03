@@ -23,7 +23,7 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
     - _Requirements: 2.2_
   - [x] 3.3 Random spawning at free graves with jitter
     - _Requirements: 2.1_
-  - [x] 3.4 Pace: ghost up-time 1.2 s to 0.8 s, spawn gap 1.1 s to 0.45 s
+  - [x] 3.4 Pace: steady for 20 s, then a steady speed-up to second 60 (ghost up-time 1.2 s to 0.8 s, spawn gap 1.1 s to 0.45 s), and a further trim of up to 0.1 s in the last 15 s
     - _Requirements: 2.3, 2.4_
   - [x] 3.5 Caps: 1 ghost for the first 5 s, then 2
     - _Requirements: 2.5_
@@ -151,7 +151,7 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
 - [ ] 14. Manual verification in a browser
   - [ ] 14.1 Check scene readability and framing on desktop and on a phone (portrait and landscape)
     - _Requirements: 1.3, 1.5_
-  - [ ] 14.2 Play full rounds: pace feels fair at 1.2 s to 0.8 s, caps, witches and follow-up witches, combo, pumpkin, boss, curses
+  - [ ] 14.2 Play full rounds: pace feels fair (steady for 20 s, then speeding up to the end, with ghosts living a bit shorter in the last 15 s), caps, witches and follow-up witches, combo, pumpkin, boss, curses
     - _Requirements: 2, 10, 20, 21, 22, 23_
   - [ ] 14.3 Listen to every sound and the ambience at different volumes, test mute, and check there is sound on a real iPhone (with the ringer switch on silent and on ring)
     - _Requirements: 11, 13_
