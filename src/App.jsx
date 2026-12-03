@@ -10,7 +10,7 @@ import {
   playGoldHit,
   playWitchLaugh,
   stopWitchLaugh,
-  playWitchScream,
+  playWitchHeeHee,
   playComboChime,
   playCurse,
   playSplit,
@@ -196,7 +196,7 @@ export default function App() {
             cls = 'gold';
           } else if (kind === 'witch') {
             stopWitchLaugh();
-            playWitchScream();
+            playWitchHeeHee();
             text = 'CURSED!';
             cls = 'witch';
           } else if (kind === 'boss') {
