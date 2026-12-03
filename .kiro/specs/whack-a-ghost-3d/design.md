@@ -177,6 +177,7 @@ All sounds are synthesized with oscillators, noise and gain envelopes, and go th
 | Splitter | A high-pass crack, two triangle notes pulling apart (one rising, one falling), then two short falling pops |
 | Bomber | A noise blast through a low-pass that sweeps from 3000 to 90 Hz, a falling sine thump (130 to 32 Hz) and a high-pass crackle |
 | Freezer | Four glassy high sine notes (2093 to 3951 Hz) with a long ring, a triangle octave-and-a-half layer and a high-pass shimmer |
+| Witch scream (when whacked) | One continuous cry of about 1.1 s: a sung "ah" (three formant filters at 800, 1250 and 2600 Hz) that leaps from 1000 to 2300 Hz in 0.2 s, then wails down to 850 Hz with a quaver, a shrill sawtooth layer (2600 to 4300 Hz, then falling to 1700 Hz) and a high-passed noise rasp |
 | Grave swap | A band-passed noise whoosh sweeping 500 to 2600 Hz with a short two-note triangle wobble |
 | Game-over jingle | Four descending triangle notes |
 

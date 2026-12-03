@@ -252,6 +252,21 @@ export function stopWitchLaugh() {
   setTimeout(() => bus.disconnect(), 400);
 }
 
+/**
+ * A shrieky scream when the witch is whacked. One long, continuous cry (no separate notes):
+ * a sung "ah" that leaps up to a piercing pitch, then wails down, with a quaver, a shrill layer
+ * on top and a rasp underneath so it sounds like a scream and not a tone.
+ */
+export function playWitchScream() {
+  const ah = [[800, 6], [1250, 6], [2600, 8]];
+  voice({ from: 1000, to: 2300, dur: 0.2, gain: 0.3, attack: 0.012, formants: ah, vibrato: { rate: 10, depth: 50 } });
+  voice({ from: 2300, to: 850, start: 0.18, dur: 0.95, gain: 0.3, attack: 0.02, formants: ah, vibrato: { rate: 11, depth: 90 } });
+  // shrill, piercing layer: leaps up, then falls with the voice
+  tone({ type: 'sawtooth', from: 2600, to: 4300, dur: 0.2, gain: 0.08, attack: 0.01, vibrato: { rate: 18, depth: 180 }, filter: 7000 });
+  tone({ type: 'sawtooth', from: 4300, to: 1700, start: 0.18, dur: 0.95, gain: 0.07, attack: 0.02, vibrato: { rate: 17, depth: 160 }, filter: 7000 });
+  noiseBurst({ dur: 1.1, gain: 0.1, freq: 3600, q: 0.9, attack: 0.02 });
+}
+
 /** Dark swoosh with a rising whisper-tone when the witch casts a curse. */
 export function playCurse() {
   tone({ type: 'sawtooth', from: 280, to: 70, dur: 1.1, gain: 0.18, attack: 0.05, vibrato: { rate: 7, depth: 20 }, filter: 900 });
