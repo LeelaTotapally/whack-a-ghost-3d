@@ -78,11 +78,11 @@ Only `rising`, `up` and `sinking` slots can be hit. The boss uses a deeper hidde
 
 | Parameter | Seconds 0 to 20 | Second 30 | Second 45 | Second 60 |
 | --- | --- | --- | --- | --- |
-| Time a ghost is up (rise + stay + sink) | 1.20 s | 1.10 s | 0.95 s | 0.70 s |
+| Time a ghost is up (rise + stay + sink) | 1.10 s | 1.00 s | 0.85 s | 0.60 s |
 | Spawn interval | 1.10 s | 0.94 s | 0.69 s | 0.45 s |
 | Max ghosts at once | 1 for the first 5 s, then 2 | | | |
 
-The trim is `0.1 s * clamp((elapsed - 45) / 15)`, so the up-time at second 60 is the curve value 0.8 s minus 0.1 s. It starts at zero at second 45, so there is no jump. Measured in simulated rounds with nobody whacking, ghosts were up about 1.18 s early and about 0.78 s in the last stretch.
+The trim is `0.1 s * clamp((elapsed - 45) / 15)`, so the up-time at second 60 is the curve value 0.7 s minus 0.1 s. It starts at zero at second 45, so there is no jump. The curve ends are the constants `GHOST_UP_START = 1.1` and `GHOST_UP_END = 0.7`. At the very end the 0.6 s splits into 0.15 s rising, 0.3 s fully up and 0.15 s sinking.
 
 The up-time is split 25% rising, 50% fully visible and 25% sinking. Each spawn gap is jittered by +/-30%. Golden ghosts use 0.8x rise and 0.75x visible time.
 
