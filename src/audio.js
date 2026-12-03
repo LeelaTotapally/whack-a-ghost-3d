@@ -252,15 +252,24 @@ export function stopWitchLaugh() {
   setTimeout(() => bus.disconnect(), 400);
 }
 
-/** A high-pitched "Aaaah!" scream when the witch is whacked: a sung "ah" that jumps up, then wails down. */
-export function playWitchScream() {
-  const ah = [[800, 6], [1250, 6], [2600, 8]];
-  voice({ from: 900, to: 2000, dur: 0.22, gain: 0.3, attack: 0.012, formants: ah, vibrato: { rate: 9, depth: 40 } });
-  voice({ from: 2000, to: 760, start: 0.2, dur: 0.75, gain: 0.3, attack: 0.02, formants: ah, vibrato: { rate: 11, depth: 70 } });
-  // a piercing layer on top and a rasp so it sounds like a scream, not a tone
-  tone({ type: 'sawtooth', from: 2300, to: 3600, dur: 0.22, gain: 0.08, attack: 0.01, vibrato: { rate: 16, depth: 160 }, filter: 6500 });
-  tone({ type: 'sawtooth', from: 3600, to: 1500, start: 0.2, dur: 0.7, gain: 0.07, attack: 0.02, vibrato: { rate: 18, depth: 140 }, filter: 6500 });
-  noiseBurst({ dur: 0.9, gain: 0.09, freq: 3200, q: 0.9, attack: 0.02 });
+/**
+ * "Hee-hee-hee!" when the witch is whacked: a high, quavering, mocking laugh.
+ * Three quick sung "ee" notes, each a little higher than the last, each started with a breathy "h",
+ * then a last, longer "heeeee" that trails off.
+ */
+export function playWitchHeeHee() {
+  const ee = [[300, 6], [2300, 9], [3100, 6]]; // the "ee" vowel: low first formant, high second
+  const step = 0.2;
+  [640, 720, 810].forEach((f, i) => {
+    const t = i * step;
+    noiseBurst({ start: t, dur: 0.06, gain: 0.07, freq: 4200, q: 1, filterType: 'highpass', attack: 0.004 }); // the "h"
+    voice({ from: f * 0.9, to: f * 1.12, start: t + 0.02, dur: 0.15, gain: 0.26, attack: 0.012, formants: ee, vibrato: { rate: 9, depth: f * 0.04 } });
+  });
+  const t = 3 * step;
+  noiseBurst({ start: t, dur: 0.07, gain: 0.08, freq: 4200, q: 1, filterType: 'highpass', attack: 0.004 });
+  voice({ from: 900, to: 760, start: t + 0.02, dur: 0.5, gain: 0.28, attack: 0.015, formants: ee, vibrato: { rate: 8, depth: 38 } });
+  // a thin shrill layer an octave up, so it sounds like a cackle and not a hum
+  voice({ from: 1280, to: 1100, start: t + 0.02, dur: 0.45, gain: 0.05, attack: 0.02, formants: ee, vibrato: { rate: 9, depth: 50 } });
 }
 
 /** Dark swoosh with a rising whisper-tone when the witch casts a curse. */

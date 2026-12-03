@@ -169,7 +169,7 @@ All sounds are synthesized with oscillators, noise and gain envelopes, and go th
 | Golden "Boooo!" | Same voice at 330 to 185 Hz for 1.5 s with vibrato and an octave layer, sent through a feedback delay (echo, 0.28 s) |
 | Golden whack | Two short bright sine notes |
 | Witch shrieky laugh (when she pops up) | About 1.1 s, about as long as she stays up: wobbling band-passed sawtooth "hee" notes, a shrieking swell every fourth note and a longer shriek at the end. All notes go through one bus that is faded out when she is whacked, the game pauses or the round ends |
-| Witch scream (when whacked) | A sung "ah" through three formant filters that jumps up (900 to 2000 Hz) then wails down (2000 to 760 Hz) with vibrato, plus a piercing sawtooth layer and a noise rasp, about 1 s |
+| Witch "Hee-hee-hee!" (when whacked) | Four sung "ee" notes through three formant filters (300, 2300 and 3100 Hz) with a quavering vibrato. Three quick ones (0.2 s apart) rise in pitch from about 640 to 810 Hz with a breathy high-passed "h" before each, then a longer one (about 0.5 s) at about 900 Hz that trails off, with a shrill layer an octave above. About 1.1 s in total |
 | Combo chime | Four rising sine notes with a triangle octave |
 | Pumpkin sparkle | A quick rising sweep plus random high twinkles (quiet version on pop-up) |
 | Boss growl | Very low sawtooth and square with a rough wobble and low noise |
