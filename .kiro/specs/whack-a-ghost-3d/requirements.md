@@ -45,8 +45,8 @@ Whack-a-Ghost 3D is a single-page browser game built with React, Vite and Three.
 
 1. WHILE a Round is running, THE Game SHALL spawn Ghosts at randomly chosen Graves that do not already hold a target.
 2. WHEN a Ghost spawns, THE Ghost SHALL rise out of its Grave, stay visible, then sink back down.
-3. A Ghost SHALL stay up (rising, fully visible and sinking together) for about 1.2 seconds at the start of a Round, dropping to about 0.8 seconds at the end.
-4. THE gap between pop-ups SHALL shrink over the Round, from about 1.1 seconds to about 0.45 seconds.
+3. THE pace SHALL stay steady for the first 20 seconds, with a Ghost up (rising, fully visible and sinking together) for about 1.2 seconds. From second 20 to second 60, THE game SHALL speed up a little every second, with no sudden jumps: a Ghost's time up falls steadily from about 1.2 seconds to about 0.8 seconds. IN the last 15 seconds (from second 45), Ghosts SHALL also live a little shorter than that curve, by up to a further 0.1 second, so a Ghost is up for about 0.7 seconds at the very end.
+4. THE gap between pop-ups SHALL stay at about 1.1 seconds for the first 20 seconds, then shrink steadily to about 0.45 seconds at the end of the Round.
 5. DURING the Warm-up, THE Game SHALL show at most 1 Ghost at a time. AFTER the Warm-up, THE Game SHALL allow up to 2 Ghosts at the same time.
 6. WHEN a Round ends, THE Game SHALL stop spawning and send any visible target back down.
 

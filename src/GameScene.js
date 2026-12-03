@@ -61,15 +61,24 @@ const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
 const easeInQuad = (t) => t * t;
 
+// The game starts easy and stays steady for the first 20 seconds, then speeds up a little more
+// every second until the end. In the last 15 seconds ghosts also live a bit shorter.
+const SPEEDUP_START = 20; // seconds into the round when the speed-up begins
+const FINAL_TRIM_SECONDS = 15; // length of the "ghosts live a little shorter" stretch at the end
+const FINAL_TRIM = 0.1; // seconds taken off a ghost's time up by the very end
+
 /**
- * Difficulty for a given round progress p in [0,1]. Everything speeds up.
- * A ghost is up for about 1.2 s at the start of a round and 0.8 s at the end
- * (rise + stay + sink), and the gap between pop-ups shrinks.
+ * Pace for a given number of seconds into the round.
+ * A ghost is up (rise + stay + sink) for about 1.2 s until second 20, then less and less until it is
+ * about 0.8 s at second 45 and 0.7 s at second 60. The gap between pop-ups shrinks from 1.1 s to 0.45 s
+ * over the same stretch.
  */
-function difficulty(p) {
-  const total = lerp(1.2, 0.8, p);
+export function difficulty(elapsed) {
+  const r = clamp01((elapsed - SPEEDUP_START) / (ROUND_SECONDS - SPEEDUP_START)); // 0 until second 20, 1 at second 60
+  const trim = FINAL_TRIM * clamp01((elapsed - (ROUND_SECONDS - FINAL_TRIM_SECONDS)) / FINAL_TRIM_SECONDS);
+  const total = lerp(1.2, 0.8, r) - trim;
   return {
-    spawnEvery: lerp(1.1, 0.45, p), // seconds between spawns
+    spawnEvery: lerp(1.1, 0.45, r), // seconds between spawns
     rise: total * 0.25,
     stay: total * 0.5,
     sink: total * 0.25,
@@ -1990,10 +1999,9 @@ export class GameScene {
       if (this.timeLeft <= 0) {
         this._endRound();
       } else {
-        const p = clamp01(1 - this.timeLeft / ROUND_SECONDS);
-        const d = difficulty(p);
-        this.curDiff = d;
         const elapsed = ROUND_SECONDS - this.timeLeft;
+        const d = difficulty(elapsed);
+        this.curDiff = d;
         if (this.curse) {
           this.curse.left -= gdt;
           const shown = Math.max(0, Math.ceil(this.curse.left));
