@@ -23,7 +23,7 @@ Tasks follow the build order: scene, ghost timers, whack and score, round flow, 
     - _Requirements: 2.2_
   - [x] 3.3 Random spawning at free graves with jitter
     - _Requirements: 2.1_
-  - [x] 3.4 Pace: steady for 20 s, then a steady speed-up to second 60 (ghost up-time 1.2 s to 0.8 s, spawn gap 1.1 s to 0.45 s), and a further trim of up to 0.1 s in the last 15 s
+  - [x] 3.4 Pace: steady for 20 s, then a steady speed-up to second 60 (ghost up-time 1.1 s to 0.7 s, spawn gap 1.1 s to 0.45 s), and a further trim of up to 0.1 s in the last 15 s (0.6 s at the very end)
     - _Requirements: 2.3, 2.4_
   - [x] 3.5 Caps: 1 ghost for the first 5 s, then 2
     - _Requirements: 2.5_

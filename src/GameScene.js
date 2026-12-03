@@ -66,17 +66,19 @@ const easeInQuad = (t) => t * t;
 const SPEEDUP_START = 20; // seconds into the round when the speed-up begins
 const FINAL_TRIM_SECONDS = 15; // length of the "ghosts live a little shorter" stretch at the end
 const FINAL_TRIM = 0.1; // seconds taken off a ghost's time up by the very end
+const GHOST_UP_START = 1.1; // seconds a ghost is up (rise + stay + sink) during the first 20 seconds
+const GHOST_UP_END = 0.7; // ... and at second 60, before the final trim
 
 /**
  * Pace for a given number of seconds into the round.
- * A ghost is up (rise + stay + sink) for about 1.2 s until second 20, then less and less until it is
- * about 0.8 s at second 45 and 0.7 s at second 60. The gap between pop-ups shrinks from 1.1 s to 0.45 s
+ * A ghost is up (rise + stay + sink) for about 1.1 s until second 20, then less and less until it is
+ * about 0.85 s at second 45 and 0.6 s at second 60. The gap between pop-ups shrinks from 1.1 s to 0.45 s
  * over the same stretch.
  */
 export function difficulty(elapsed) {
   const r = clamp01((elapsed - SPEEDUP_START) / (ROUND_SECONDS - SPEEDUP_START)); // 0 until second 20, 1 at second 60
   const trim = FINAL_TRIM * clamp01((elapsed - (ROUND_SECONDS - FINAL_TRIM_SECONDS)) / FINAL_TRIM_SECONDS);
-  const total = lerp(1.2, 0.8, r) - trim;
+  const total = lerp(GHOST_UP_START, GHOST_UP_END, r) - trim;
   return {
     spawnEvery: lerp(1.1, 0.45, r), // seconds between spawns
     rise: total * 0.25,
